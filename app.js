@@ -31,3 +31,21 @@
   const contact = document.querySelector(".contact-pill");
   if (contact && settings.phone) contact.href = `tel:${settings.phone}`;
 })();
+
+// Connect website to Supabase
+(() => {
+  const config = window.SUPABASE_CONFIG;
+
+  if (!window.supabase || !config?.url || !config?.anonKey) {
+    console.error("Supabase configuration missing.");
+    return;
+  }
+
+  window.schoolSupabase = window.supabase.createClient(
+    config.url,
+    config.anonKey
+  );
+
+  console.log("Supabase connected successfully!");
+})();
+
