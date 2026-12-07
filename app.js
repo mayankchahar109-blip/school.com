@@ -704,11 +704,11 @@
           email: identity,
           password: password
         });
-
+        
         if (error) {
-          throw new Error("Email ya password galat hai. Dobara check karein.");
-        }
-
+  console.error("Supabase email login error:", error);
+  throw new Error(error.message);
+}
         userId = data.user?.id;
 
       } else {
@@ -723,10 +723,9 @@
         if (loginError) throw loginError;
 
         if (!loginData?.access_token || !loginData?.refresh_token) {
-          if (error) {
-  console.error("Supabase email login error:", error);
-  throw new Error(error.message);
-}
+          throw new Error("Login response is incomplete.");
+        }
+
         const { error: sessionError } = await db.auth.setSession({
           access_token: loginData.access_token,
           refresh_token: loginData.refresh_token
