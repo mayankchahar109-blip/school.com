@@ -121,7 +121,7 @@
   `;
 
   document.body.appendChild(modal);
-
+  modal.hidden = true;
   // LOGIN FORM STYLES
   const style = document.createElement("style");
 
