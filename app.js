@@ -723,9 +723,10 @@
         if (loginError) throw loginError;
 
         if (!loginData?.access_token || !loginData?.refresh_token) {
-          throw new Error("Login response is incomplete.");
-        }
-
+          if (error) {
+  console.error("Supabase email login error:", error);
+  throw new Error(error.message);
+}
         const { error: sessionError } = await db.auth.setSession({
           access_token: loginData.access_token,
           refresh_token: loginData.refresh_token
