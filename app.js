@@ -1,386 +1,403 @@
-```javascript
+
 (() => {
   "use strict";
 
-  document.addEventListener("DOMContentLoaded", () => {
-    // ---------------------------------
-    // 1. SCHOOL SETTINGS
-    // ---------------------------------
-    const settings = window.SCHOOL_SETTINGS || {};
+  // SCHOOL SETTINGS
+  const settings = window.SCHOOL_SETTINGS || {};
 
-    document.querySelectorAll("[data-school-name]").forEach((el) => {
-      el.textContent = settings.name || "Your School Name";
-    });
+  document.querySelectorAll("[data-school-name]").forEach(el => {
+    el.textContent = settings.name || "Your School Name";
+  });
 
-    const textMap = {
-      "[data-tagline]": settings.tagline,
-      "[data-eyebrow]": settings.eyebrow,
-      "[data-headline]": settings.headline,
-      "[data-description]": settings.description
-    };
+  const map = {
+    "[data-tagline]": settings.tagline,
+    "[data-eyebrow]": settings.eyebrow,
+    "[data-headline]": settings.headline,
+    "[data-description]": settings.description
+  };
 
-    Object.entries(textMap).forEach(([selector, value]) => {
-      const el = document.querySelector(selector);
-      if (el && value) el.textContent = value;
-    });
+  Object.entries(map).forEach(([selector, value]) => {
+    const el = document.querySelector(selector);
+    if (el && value) el.textContent = value;
+  });
 
-    // ---------------------------------
-    // 2. MOBILE MENU
-    // ---------------------------------
-    const menuButton = document.getElementById("menuButton");
-    const mobileNav = document.getElementById("mobileNav");
+  const contact = document.querySelector(".contact-pill");
+  if (contact && settings.phone) {
+    contact.href = `tel:${settings.phone}`;
+  }
 
-    if (menuButton && mobileNav) {
-      menuButton.addEventListener("click", () => {
-        mobileNav.classList.toggle("open");
-      });
+  // MOBILE MENU
+  const menu = document.getElementById("mobileNav");
+  const menuButton = document.getElementById("menuButton");
+
+  menuButton?.addEventListener("click", () => {
+    menu?.classList.toggle("open");
+  });
+
+  // SUPABASE CONNECTION
+  const config = window.SUPABASE_CONFIG;
+
+  if (
+    !window.supabase ||
+    !config?.url ||
+    !config?.anonKey
+  ) {
+    console.error("Supabase configuration missing.");
+    return;
+  }
+
+  const db = window.supabase.createClient(
+    config.url,
+    config.anonKey
+  );
+
+  window.schoolSupabase = db;
+
+  console.log("Supabase client initialized.");
+
+  // NOTIFICATION
+  const notice = document.getElementById("notice");
+
+  function showNotice(message) {
+    if (!notice) {
+      alert(message);
+      return;
     }
 
-    // ---------------------------------
-    // 3. CONTACT LINK
-    // ---------------------------------
-    const contact = document.querySelector(".contact-pill");
+    notice.textContent = message;
+    notice.classList.add("show");
+  }
 
-    if (contact && settings.phone) {
-      contact.href = `tel:${settings.phone}`;
-    }
+  // LOGIN FORM DESIGN
+  const modal = document.createElement("div");
 
-    // ---------------------------------
-    // 4. SUPABASE CONNECTION
-    // ---------------------------------
-    const config = window.SUPABASE_CONFIG;
+  modal.id = "schoolLoginModal";
 
-    if (
-      !window.supabase ||
-      !config ||
-      !config.url ||
-      !config.anonKey
-    ) {
-      console.error("Supabase configuration missing.");
-    } else {
-      window.schoolSupabase = window.supabase.createClient(
-        config.url,
-        config.anonKey
-      );
-      console.log("Supabase client initialized.");
-    }
+  modal.innerHTML = `
+    <div class="school-login-overlay">
+      <div class="school-login-box">
 
-    // ---------------------------------
-    // 5. CREATE LOGIN MODAL
-    // ---------------------------------
-    const modal = document.createElement("div");
+        <button type="button"
+          class="school-login-close"
+          aria-label="Close">×</button>
 
-    modal.id = "schoolLoginModal";
-    modal.hidden = true;
-
-    modal.innerHTML = `
-      <div class="school-login-box" role="dialog" aria-modal="true"
-           aria-labelledby="schoolLoginTitle">
-
-        <button type="button" id="schoolLoginClose"
-                class="school-login-close" aria-label="Close">
-          &times;
-        </button>
-
-        <h2 id="schoolLoginTitle">Login</h2>
-        <p id="schoolLoginDescription"></p>
+        <h2 id="loginHeading">Login</h2>
+        <p id="loginSubheading">Enter your details</p>
 
         <form id="schoolLoginForm">
-          <label for="schoolLoginPhone">Mobile Number</label>
+
+          <label for="loginPhone">Mobile Number</label>
+
           <input
-            id="schoolLoginPhone"
+            id="loginPhone"
             type="tel"
             inputmode="numeric"
             autocomplete="tel"
-            maxlength="10"
             placeholder="Enter mobile number"
-            required
-          >
+            maxlength="13"
+            required>
 
-          <label for="schoolLoginPassword" id="schoolPasswordLabel">
+          <label id="passwordLabel" for="loginPassword">
             Password
           </label>
+
           <input
-            id="schoolLoginPassword"
+            id="loginPassword"
             type="password"
             autocomplete="current-password"
             placeholder="Enter password"
-            required
-          >
+            required>
 
-          <button type="submit" id="schoolLoginSubmit">
-            Login
+          <button type="submit" id="loginSubmit">
+            Login Now
           </button>
 
-          <p id="schoolLoginMessage" role="status"></p>
+          <p id="loginMessage" role="status"></p>
+
         </form>
+
       </div>
-    `;
+    </div>
+  `;
 
-    const modalStyle = document.createElement("style");
+  document.body.appendChild(modal);
+  modal.hidden = true;
+  // LOGIN FORM STYLES
+  const style = document.createElement("style");
 
-    modalStyle.textContent = `
-      #schoolLoginModal {
-        position: fixed;
-        inset: 0;
-        z-index: 99999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: rgba(0, 0, 0, 0.55);
+  style.textContent = `
+    .school-login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: rgba(30, 25, 35, .65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .school-login-box {
+      position: relative;
+      background: #fffaf7;
+      width: 100%;
+      max-width: 390px;
+      padding: 30px 24px;
+      border-radius: 20px;
+      box-shadow: 0 15px 50px rgba(0,0,0,.2);
+      color: #342b35;
+      font-family: Arial, sans-serif;
+    }
+
+    .school-login-box h2 {
+      text-align: center;
+      margin: 0 0 8px;
+    }
+
+    .school-login-box p {
+      text-align: center;
+      color: #716674;
+    }
+
+    .school-login-box label {
+      display: block;
+      margin: 18px 0 7px;
+      font-weight: 600;
+    }
+
+    .school-login-box input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px;
+      border: 1px solid #ddc9d1;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+
+    .school-login-box input:focus {
+      outline: 2px solid #d59aaf;
+    }
+
+    #loginSubmit {
+      width: 100%;
+      padding: 14px;
+      margin-top: 22px;
+      border: 0;
+      border-radius: 10px;
+      background: #bd7895;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #loginSubmit:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    .school-login-close {
+      position: absolute;
+      right: 15px;
+      top: 10px;
+      border: 0;
+      background: none;
+      font-size: 28px;
+      cursor: pointer;
+    }
+
+    #loginMessage {
+      min-height: 20px;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    #schoolLoginModal[hidden] {
+      display: none;
+    }
+
+    @media(max-height: 500px) {
+      .school-login-overlay {
+        overflow-y: auto;
+        align-items: flex-start;
       }
+    }
+  `;
 
-      #schoolLoginModal[hidden] {
-        display: none !important;
-      }
+  document.head.appendChild(style);
 
-      .school-login-box {
-        position: relative;
-        width: 100%;
-        max-width: 390px;
-        padding: 30px 24px;
-        border-radius: 18px;
-        background: #fffaf7;
-        box-shadow: 0 15px 50px rgba(0,0,0,.2);
-        font-family: Arial, sans-serif;
-      }
+  const overlay = modal.querySelector(".school-login-overlay");
+  const closeButton = modal.querySelector(".school-login-close");
+  const form = document.getElementById("schoolLoginForm");
+  const heading = document.getElementById("loginHeading");
+  const subheading = document.getElementById("loginSubheading");
+  const passwordLabel = document.getElementById("passwordLabel");
+  const phoneInput = document.getElementById("loginPhone");
+  const passwordInput = document.getElementById("loginPassword");
+  const submitButton = document.getElementById("loginSubmit");
+  const message = document.getElementById("loginMessage");
 
-      .school-login-box h2 {
-        margin: 0 0 8px;
-        color: #503b43;
-        text-align: center;
-      }
+  let selectedRole = null;
 
-      .school-login-box p {
-        color: #71616a;
-        text-align: center;
-      }
-
-      .school-login-box label {
-        display: block;
-        margin: 16px 0 6px;
-        color: #503b43;
-        font-weight: 600;
-      }
-
-      .school-login-box input {
-        box-sizing: border-box;
-        width: 100%;
-        padding: 13px;
-        border: 1px solid #dfcbd1;
-        border-radius: 9px;
-        font-size: 16px;
-      }
-
-      .school-login-box form button {
-        width: 100%;
-        margin-top: 22px;
-        padding: 13px;
-        border: 0;
-        border-radius: 9px;
-        background: #a65f78;
-        color: white;
-        font-size: 16px;
-        font-weight: bold;
-        cursor: pointer;
-      }
-
-      .school-login-close {
-        position: absolute;
-        top: 8px;
-        right: 13px;
-        border: 0;
-        background: transparent;
-        color: #503b43;
-        font-size: 29px;
-        cursor: pointer;
-      }
-
-      #schoolLoginMessage {
-        min-height: 20px;
-        font-size: 13px;
-      }
-    `;
-
-    document.head.appendChild(modalStyle);
-    document.body.appendChild(modal);
-
-    // ---------------------------------
-    // 6. MODAL ELEMENTS
-    // ---------------------------------
-    const loginForm = document.getElementById("schoolLoginForm");
-    const closeButton = document.getElementById("schoolLoginClose");
-    const title = document.getElementById("schoolLoginTitle");
-    const description = document.getElementById("schoolLoginDescription");
-    const passwordLabel = document.getElementById("schoolPasswordLabel");
-    const phoneInput = document.getElementById("schoolLoginPhone");
-    const passwordInput = document.getElementById("schoolLoginPassword");
-    const message = document.getElementById("schoolLoginMessage");
-    const submitButton = document.getElementById("schoolLoginSubmit");
-
-    let selectedRole = "";
-
-    // Modal is always closed when the page first loads.
+  function closeLogin() {
     modal.hidden = true;
+    form.reset();
+    message.textContent = "";
+    selectedRole = null;
+  }
 
-    function openLogin(role) {
-      selectedRole = role;
+  closeButton.addEventListener("click", closeLogin);
 
-      const roleNames = {
-        parents: "Parent",
-        teacher: "Teacher",
-        admin: "Admin"
-      };
+  overlay.addEventListener("click", event => {
+    if (event.target === overlay) closeLogin();
+  });
 
-      title.textContent = `${roleNames[role]} Login`;
-      description.textContent =
-        role === "parents"
-          ? "Login using your registered mobile number and PIN."
-          : "Login using your registered mobile number and password.";
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !modal.hidden) {
+      closeLogin();
+    }
+  });
 
-      passwordLabel.textContent =
-        role === "parents" ? "6-digit PIN" : "Password";
+  // OPEN DIFFERENT LOGIN FORMS
+  function openLogin(role) {
+    selectedRole = role;
 
-      passwordInput.placeholder =
-        role === "parents" ? "Enter your 6-digit PIN" : "Enter password";
+    const titles = {
+      parents: "Parents Login",
+      teacher: "Teacher Login",
+      admin: "Admin Login"
+    };
 
-      passwordInput.maxLength = role === "parents" ? 6 : 100;
-      passwordInput.inputMode =
-        role === "parents" ? "numeric" : "text";
+    heading.textContent = titles[role];
 
-      phoneInput.value = "";
-      passwordInput.value = "";
-      message.textContent = "";
-
-      // Open only after a login-card click.
-      modal.hidden = false;
-      phoneInput.focus();
+    if (role === "parents") {
+      subheading.textContent = "Login using your mobile number and PIN.";
+      passwordLabel.textContent = "6-digit PIN";
+      passwordInput.placeholder = "Enter your 6-digit PIN";
+      passwordInput.inputMode = "numeric";
+      passwordInput.maxLength = 6;
+    } else {
+      subheading.textContent = "Login using your mobile number and password.";
+      passwordLabel.textContent = "Password";
+      passwordInput.placeholder = "Enter your password";
+      passwordInput.inputMode = "text";
+      passwordInput.removeAttribute("maxlength");
     }
 
-    function closeLogin() {
-      modal.hidden = true;
-      loginForm.reset();
-      message.textContent = "";
-    }
+    message.textContent = "";
+    modal.hidden = false;
+    phoneInput.focus();
+  }
 
-    closeButton.addEventListener("click", closeLogin);
-
-    modal.addEventListener("click", (event) => {
-      if (event.target === modal) closeLogin();
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !modal.hidden) {
-        closeLogin();
-      }
-    });
-
-    // ---------------------------------
-    // 7. LOGIN CARD CLICK
-    // ---------------------------------
-    document.querySelectorAll(".login-card").forEach((card) => {
-      card.addEventListener("click", (event) => {
-        event.preventDefault();
-
-        const role = card.dataset.login;
-
-        if (["parents", "teacher", "admin"].includes(role)) {
-          openLogin(role);
-        }
-      });
-    });
-
-    // ---------------------------------
-    // 8. LOGIN SUBMISSION
-    // ---------------------------------
-    loginForm.addEventListener("submit", async (event) => {
+  document.querySelectorAll(".login-card").forEach(card => {
+    card.addEventListener("click", event => {
       event.preventDefault();
 
-      const supabaseClient = window.schoolSupabase;
+      const role = card.dataset.login;
 
-      if (!supabaseClient) {
-        message.textContent = "Supabase connection is not configured.";
-        return;
-      }
-
-      const phone = phoneInput.value.trim();
-      const password = passwordInput.value;
-
-      if (!/^[0-9]{10}$/.test(phone)) {
-        message.textContent = "Please enter a valid 10-digit mobile number.";
-        return;
-      }
-
-      if (selectedRole === "parents" && !/^[0-9]{6}$/.test(password)) {
-        message.textContent = "Please enter your 6-digit PIN.";
-        return;
-      }
-
-      submitButton.disabled = true;
-      submitButton.textContent = "Please wait...";
-      message.textContent = "";
-
-      try {
-        // Supabase Phone + Password authentication
-        const { data, error } =
-          await supabaseClient.auth.signInWithPassword({
-            phone: phone,
-            password: password
-          });
-
-        if (error) throw error;
-
-        const user = data.user;
-
-        if (!user) {
-          throw new Error("Login could not be verified.");
-        }
-
-        // Get the role from the user's own profile.
-        const { data: profile, error: profileError } =
-          await supabaseClient
-            .from("profiles")
-            .select("full_name, role, phone")
-            .eq("id", user.id)
-            .maybeSingle();
-
-        if (profileError) throw profileError;
-
-        if (!profile) {
-          throw new Error("Your profile was not found. Contact school admin.");
-        }
-
-        const allowedRoles = {
-          parents: ["parent"],
-          teacher: ["teacher"],
-          admin: ["super_admin", "principal"]
-        };
-
-        if (!allowedRoles[selectedRole].includes(profile.role)) {
-          await supabaseClient.auth.signOut();
-          throw new Error("You do not have permission to use this login.");
-        }
-
-        message.textContent = "Login successful.";
-
-        // Dashboard will be connected in the next development step.
-        setTimeout(() => {
-          closeLogin();
-          alert(
-            `Welcome ${profile.full_name || "User"}! Your login is successful.`
-          );
-        }, 500);
-
-      } catch (error) {
-        console.error("Login error:", error);
-        message.textContent =
-          error.message || "Login failed. Please try again.";
-      } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = "Login";
+      if (["parents", "teacher", "admin"].includes(role)) {
+        openLogin(role);
       }
     });
   });
+
+  // MOBILE NUMBER FORMAT
+  function formatPhone(value) {
+    let phone = value.replace(/\D/g, "");
+
+    if (phone.length === 10) {
+      phone = "+91" + phone;
+    } else if (phone.length === 12 && phone.startsWith("91")) {
+      phone = "+" + phone;
+    }
+
+    return phone;
+  }
+
+  // LOGIN SUBMISSION
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!selectedRole) return;
+
+    const phone = formatPhone(phoneInput.value.trim());
+    const password = passwordInput.value;
+
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+      message.textContent = "Please enter a valid mobile number.";
+      return;
+    }
+
+    if (selectedRole === "parents" && !/^\d{6}$/.test(password)) {
+      message.textContent = "Please enter your 6-digit PIN.";
+      return;
+    }
+
+    if (!password) {
+      message.textContent = "Please enter your password.";
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Please wait...";
+    message.textContent = "Checking login details...";
+
+    try {
+      // Supabase phone + password authentication
+      const { data, error } = await db.auth.signInWithPassword({
+        phone,
+        password
+      });
+
+      if (error) throw error;
+
+      // Fetch signed-in user's own profile
+      const { data: profile, error: profileError } = await db
+        .from("profiles")
+        .select("id, full_name, role, phone")
+        .eq("id", data.user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await db.auth.signOut();
+        throw new Error("Your school profile is not configured.");
+      }
+
+      // Role verification
+      const allowedRoles = {
+        parents: ["parent"],
+        teacher: ["teacher"],
+        admin: ["super_admin", "principal"]
+      };
+
+      if (!allowedRoles[selectedRole].includes(profile.role)) {
+        await db.auth.signOut();
+        throw new Error("This account is not authorized for this login.");
+      }
+
+      closeLogin();
+
+      showNotice(
+        "Welcome " + profile.full_name +
+        "! Login successful. Your dashboard setup is the next step."
+      );
+
+      console.log("Authenticated school user:", profile.role);
+
+    } catch (error) {
+      console.error("Login error:", error);
+
+      message.textContent =
+        error.message === "Invalid login credentials"
+          ? "Mobile number or PIN/password is incorrect."
+          : error.message || "Login failed. Please try again.";
+
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Login Now";
+    }
+  });
+
+  console.log("School login forms are ready.");
+
 })();
-```
