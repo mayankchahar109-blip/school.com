@@ -37,11 +37,7 @@
   // SUPABASE CONNECTION
   const config = window.SUPABASE_CONFIG;
 
-  if (
-    !window.supabase ||
-    !config?.url ||
-    !config?.anonKey
-  ) {
+  if (!window.supabase || !config?.url || !config?.anonKey) {
     console.error("Supabase configuration missing.");
     return;
   }
@@ -53,32 +49,28 @@
 
   window.schoolSupabase = db;
 
-  console.log("Supabase client initialized.");
-
   // NOTIFICATION
   const notice = document.getElementById("notice");
 
-  function showNotice(message) {
+  function showNotice(messageText) {
     if (!notice) {
-      alert(message);
+      alert(messageText);
       return;
     }
 
-    notice.textContent = message;
+    notice.textContent = messageText;
     notice.classList.add("show");
   }
 
-  // LOGIN FORM DESIGN
+  // LOGIN FORM
   const modal = document.createElement("div");
-
   modal.id = "schoolLoginModal";
 
   modal.innerHTML = `
     <div class="school-login-overlay">
       <div class="school-login-box">
 
-        <button type="button"
-          class="school-login-close"
+        <button type="button" class="school-login-close"
           aria-label="Close">×</button>
 
         <h2 id="loginHeading">Login</h2>
@@ -87,26 +79,18 @@
         <form id="schoolLoginForm">
 
           <label for="loginPhone">Mobile Number</label>
-
-          <input
-            id="loginPhone"
-            type="tel"
-            inputmode="numeric"
-            autocomplete="tel"
+          <input id="loginPhone" type="tel"
+            inputmode="numeric" autocomplete="tel"
             placeholder="Enter mobile number"
-            maxlength="13"
-            required>
+            maxlength="13" required>
 
           <label id="passwordLabel" for="loginPassword">
             Password
           </label>
 
-          <input
-            id="loginPassword"
-            type="password"
+          <input id="loginPassword" type="password"
             autocomplete="current-password"
-            placeholder="Enter password"
-            required>
+            placeholder="Enter password" required>
 
           <button type="submit" id="loginSubmit">
             Login Now
@@ -115,14 +99,14 @@
           <p id="loginMessage" role="status"></p>
 
         </form>
-
       </div>
     </div>
   `;
 
   document.body.appendChild(modal);
   modal.hidden = true;
-  // LOGIN FORM STYLES
+
+  // LOGIN STYLES
   const style = document.createElement("style");
 
   style.textContent = `
@@ -130,7 +114,7 @@
       position: fixed;
       inset: 0;
       z-index: 99999;
-      background: rgba(30, 25, 35, .65);
+      background: rgba(30,25,35,.65);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -146,7 +130,7 @@
       border-radius: 20px;
       box-shadow: 0 15px 50px rgba(0,0,0,.2);
       color: #342b35;
-      font-family: Arial, sans-serif;
+      font-family: Arial,sans-serif;
     }
 
     .school-login-box h2 {
@@ -216,7 +200,7 @@
       display: none;
     }
 
-    @media(max-height: 500px) {
+    @media(max-height:500px) {
       .school-login-overlay {
         overflow-y: auto;
         align-items: flex-start;
@@ -258,7 +242,7 @@
     }
   });
 
-  // OPEN DIFFERENT LOGIN FORMS
+  // OPEN LOGIN
   function openLogin(role) {
     selectedRole = role;
 
@@ -271,13 +255,15 @@
     heading.textContent = titles[role];
 
     if (role === "parents") {
-      subheading.textContent = "Login using your mobile number and PIN.";
+      subheading.textContent =
+        "Login using your mobile number and PIN.";
       passwordLabel.textContent = "6-digit PIN";
       passwordInput.placeholder = "Enter your 6-digit PIN";
       passwordInput.inputMode = "numeric";
       passwordInput.maxLength = 6;
     } else {
-      subheading.textContent = "Login using your mobile number and password.";
+      subheading.textContent =
+        "Login using your mobile number and password.";
       passwordLabel.textContent = "Password";
       passwordInput.placeholder = "Enter your password";
       passwordInput.inputMode = "text";
@@ -314,7 +300,7 @@
     return phone;
   }
 
-  // LOGIN SUBMISSION
+  // LOGIN THROUGH SUPABASE EDGE FUNCTION
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -343,19 +329,35 @@
     message.textContent = "Checking login details...";
 
     try {
-      // Supabase phone + password authentication
-      const { data, error } = await db.auth.signInWithPassword({
-        phone,
-        password
+      const { data: loginData, error: loginError } =
+        await db.functions.invoke("mobile-login", {
+          body: { phone, password }
+        });
+
+      if (loginError) throw loginError;
+
+      if (!loginData?.access_token || !loginData?.refresh_token) {
+        throw new Error("Login response is incomplete.");
+      }
+
+      const { error: sessionError } = await db.auth.setSession({
+        access_token: loginData.access_token,
+        refresh_token: loginData.refresh_token
       });
 
-      if (error) throw error;
+      if (sessionError) throw sessionError;
 
-      // Fetch signed-in user's own profile
+      const { data: authData } = await db.auth.getUser();
+
+      if (!authData?.user) {
+        await db.auth.signOut();
+        throw new Error("Login session could not be verified.");
+      }
+
       const { data: profile, error: profileError } = await db
         .from("profiles")
         .select("id, full_name, role, phone")
-        .eq("id", data.user.id)
+        .eq("id", authData.user.id)
         .single();
 
       if (profileError || !profile) {
@@ -363,7 +365,6 @@
         throw new Error("Your school profile is not configured.");
       }
 
-      // Role verification
       const allowedRoles = {
         parents: ["parent"],
         teacher: ["teacher"],
@@ -372,32 +373,33 @@
 
       if (!allowedRoles[selectedRole].includes(profile.role)) {
         await db.auth.signOut();
-        throw new Error("This account is not authorized for this login.");
+        throw new Error(
+          "This account is not authorized for this login."
+        );
       }
+
+      const welcomeName = profile.full_name || "User";
 
       closeLogin();
 
       showNotice(
-        "Welcome " + profile.full_name +
+        "Welcome " + welcomeName +
         "! Login successful. Your dashboard setup is the next step."
       );
 
-      console.log("Authenticated school user:", profile.role);
+      console.log("School login successful:", profile.role);
 
     } catch (error) {
       console.error("Login error:", error);
 
       message.textContent =
-        error.message === "Invalid login credentials"
-          ? "Mobile number or PIN/password is incorrect."
-          : error.message || "Login failed. Please try again.";
-
+        "Login failed. Please check your mobile number, password and account settings.";
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = "Login Now";
     }
   });
 
-  console.log("School login forms are ready.");
+  console.log("School login system initialized.");
 
 })();
