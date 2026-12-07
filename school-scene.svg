@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620">
+<defs>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#fff0d9"/><stop offset="1" stop-color="#f8c9a9"/></linearGradient>
+ <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#fa9b82"/><stop offset="1" stop-color="#e96f65"/></linearGradient>
+ <linearGradient id="bus" x2="0" y2="1"><stop stop-color="#ffe46e"/><stop offset="1" stop-color="#f5ae38"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<ellipse cx="380" cy="555" rx="335" ry="35" fill="#bd816a" opacity=".22" filter="url(#shadow)"/>
+<!-- floating clouds and sun -->
+<g fill="#fff8f0" opacity=".95"><path d="M34 148c-26-2-29-35-5-43 7-27 47-31 60-7 29-4 40 34 13 47z"/><path d="M580 116c-22-4-21-32 0-37 8-24 42-24 52-3 25-3 32 28 10 40z"/></g>
+<g transform="translate(170 100)"><circle r="45" fill="#ffc13d"/><circle r="34" fill="#ffd15b"/><g stroke="#f4a82f" stroke-width="9" stroke-linecap="round"><path d="M0-69v-19M0 69v19M-69 0h-19M69 0h19M-49-49l-14-14M49 49l14 14M49-49l14-14M-49 49l-14 14"/></g></g>
+<!-- trees -->
+<g><rect x="54" y="332" width="24" height="142" rx="9" fill="#a66a42"/><circle cx="65" cy="302" r="57" fill="#a6c64b"/><circle cx="35" cy="334" r="36" fill="#b5d45a"/><circle cx="92" cy="342" r="35" fill="#8dbb43"/>
+<rect x="635" y="323" width="22" height="150" rx="8" fill="#a66a42"/><circle cx="646" cy="292" r="56" fill="#9fc14b"/><circle cx="616" cy="326" r="35" fill="#b6d45a"/><circle cx="672" cy="331" r="35" fill="#8eb641"/></g>
+<!-- school body -->
+<g stroke="#e77b6b" stroke-width="8" stroke-linejoin="round">
+ <path d="M160 268L370 132l220 136v278H160z" fill="url(#wall)"/>
+ <path d="M126 274L370 112l252 162-15 26-237-147-229 147z" fill="url(#roof)"/>
+ <path d="M328 180h84v-56h-84z" fill="#f9d6b6" stroke-width="6"/>
+ <path d="M343 180v-48h54v48" fill="none" stroke="#e77b6b" stroke-width="5"/>
+</g>
+<!-- flag -->
+<path d="M371 112V45" stroke="#9b6748" stroke-width="6"/><path d="M374 47q42-16 68 4v45q-30-19-68-3z" fill="#f46f65"/>
+<!-- clock -->
+<circle cx="371" cy="265" r="46" fill="#fff5e7" stroke="#e77b6b" stroke-width="9"/><circle cx="371" cy="265" r="4" fill="#4e4944"/><path d="M371 265v-27m0 27 21 10" stroke="#4e4944" stroke-width="5" stroke-linecap="round"/>
+<!-- windows -->
+<g fill="#8ed0d2" stroke="#e8796a" stroke-width="8">
+ <rect x="196" y="316" width="82" height="92" rx="8"/><rect x="463" y="316" width="82" height="92" rx="8"/>
+ <rect x="196" y="433" width="82" height="82" rx="8"/><rect x="463" y="433" width="82" height="82" rx="8"/>
+</g>
+<g stroke="#fff3dc" stroke-width="6"><path d="M237 316v92m-41-46h82M504 316v92m-41-46h82M237 433v82m-41-41h82M504 433v82m-41-41h82"/></g>
+<!-- school sign -->
+<rect x="274" y="348" width="195" height="50" rx="12" fill="#fff0d6" stroke="#e77b6b" stroke-width="7"/>
+<text x="371" y="379" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="bold" fill="#453b36">YOUR SCHOOL</text>
+<!-- entrance -->
+<path d="M324 435q47-37 94 0v111h-94z" fill="#8a5a4b" stroke="#e77b6b" stroke-width="8"/>
+<path d="M340 454h62v92h-62z" fill="#f7b78f"/><path d="M371 454v92" stroke="#8a5a4b" stroke-width="5"/>
+<!-- floating island -->
+<path d="M45 542q335 40 670 0l-18 44q-310 40-635 0z" fill="#f2a17f"/>
+<path d="M66 541q312 34 627 0l-10 18q-310 33-607 0z" fill="#ffe0b7"/>
+<!-- bus -->
+<g transform="translate(74 448)">
+ <rect x="0" y="0" width="184" height="79" rx="17" fill="url(#bus)" stroke="#d48b32" stroke-width="5"/>
+ <path d="M15 10h151v35H15z" fill="#8dcbd1" stroke="#fff0c5" stroke-width="4"/>
+ <path d="M42 11v34m39-34v34m39-34v34" stroke="#fff0c5" stroke-width="4"/>
+ <rect x="148" y="49" width="22" height="22" rx="4" fill="#e96f58"/><circle cx="42" cy="79" r="17" fill="#4d4a47" stroke="#f8e5c9" stroke-width="5"/><circle cx="145" cy="79" r="17" fill="#4d4a47" stroke="#f8e5c9" stroke-width="5"/>
+ <path d="M7 53h15m151 0h8" stroke="#fff2c8" stroke-width="5"/>
+</g>
+<!-- little flowers -->
+<g fill="#f7b6a0"><circle cx="290" cy="568" r="7"/><circle cx="280" cy="558" r="6"/><circle cx="300" cy="558" r="6"/><circle cx="570" cy="565" r="7"/><circle cx="560" cy="555" r="6"/><circle cx="580" cy="555" r="6"/></g>
+</svg>
