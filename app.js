@@ -1,31 +1,39 @@
+
 (() => {
   "use strict";
 
-  // SCHOOL SETTINGS
+  // =====================================
+  // 1. SCHOOL SETTINGS
+  // =====================================
+
   const settings = window.SCHOOL_SETTINGS || {};
 
   document.querySelectorAll("[data-school-name]").forEach(el => {
     el.textContent = settings.name || "Your School Name";
   });
 
-  const map = {
+  const textMap = {
     "[data-tagline]": settings.tagline,
     "[data-eyebrow]": settings.eyebrow,
     "[data-headline]": settings.headline,
     "[data-description]": settings.description
   };
 
-  Object.entries(map).forEach(([selector, value]) => {
+  Object.entries(textMap).forEach(([selector, value]) => {
     const el = document.querySelector(selector);
     if (el && value) el.textContent = value;
   });
 
   const contact = document.querySelector(".contact-pill");
+
   if (contact && settings.phone) {
     contact.href = `tel:${settings.phone}`;
   }
 
-  // MOBILE MENU
+  // =====================================
+  // 2. MOBILE MENU
+  // =====================================
+
   const menu = document.getElementById("mobileNav");
   const menuButton = document.getElementById("menuButton");
 
@@ -33,22 +41,35 @@
     menu?.classList.toggle("open");
   });
 
-  // SUPABASE CONNECTION
+  // =====================================
+  // 3. SUPABASE CONNECTION
+  // =====================================
+
   const config = window.SUPABASE_CONFIG;
 
-  if (!window.supabase || !config?.url || !config?.anonKey) {
+  if (
+    !window.supabase ||
+    !config?.url ||
+    !config?.anonKey
+  ) {
     console.error("Supabase configuration missing.");
+    alert("Supabase connection settings nahi mile.");
     return;
   }
 
+  const projectUrl = config.url.replace(/\/+$/, "");
+
   const db = window.supabase.createClient(
-    config.url,
+    projectUrl,
     config.anonKey
   );
 
   window.schoolSupabase = db;
 
-  // NOTIFICATION
+  // =====================================
+  // 4. NOTIFICATION
+  // =====================================
+
   const notice = document.getElementById("notice");
 
   function showNotice(messageText) {
@@ -61,7 +82,10 @@
     notice.classList.add("show");
   }
 
-  // LOGIN FORM
+  // =====================================
+  // 5. LOGIN MODAL
+  // =====================================
+
   const modal = document.createElement("div");
   modal.id = "schoolLoginModal";
 
@@ -69,27 +93,41 @@
     <div class="school-login-overlay">
       <div class="school-login-box">
 
-        <button type="button" class="school-login-close"
+        <button type="button"
+          class="school-login-close"
           aria-label="Close">×</button>
 
-        <h2 id="loginHeading">Login</h2>
-        <p id="loginSubheading">Enter your details</p>
+        <h2 id="loginHeading">Super Admin Login</h2>
+
+        <p id="loginSubheading">
+          Login using your email and password.
+        </p>
 
         <form id="schoolLoginForm">
 
-          <label for="loginPhone">Mobile Number</label>
-          <input id="loginPhone" type="tel"
-            inputmode="numeric" autocomplete="tel"
-            placeholder="Enter mobile number"
-            maxlength="13" required>
+          <label for="loginIdentity">
+            Email Address
+          </label>
 
-          <label id="passwordLabel" for="loginPassword">
+          <input
+            id="loginIdentity"
+            type="email"
+            autocomplete="username"
+            placeholder="Enter Super Admin email"
+            required
+          >
+
+          <label for="loginPassword">
             Password
           </label>
 
-          <input id="loginPassword" type="password"
+          <input
+            id="loginPassword"
+            type="password"
             autocomplete="current-password"
-            placeholder="Enter password" required>
+            placeholder="Enter password"
+            required
+          >
 
           <button type="submit" id="loginSubmit">
             Login Now
@@ -105,7 +143,10 @@
   document.body.appendChild(modal);
   modal.hidden = true;
 
-  // LOGIN STYLES
+  // =====================================
+  // 6. LOGIN DESIGN
+  // =====================================
+
   const style = document.createElement("style");
 
   style.textContent = `
@@ -199,40 +240,197 @@
       display: none;
     }
 
-    @media(max-height:500px) {
-      .school-login-overlay {
-        overflow-y: auto;
-        align-items: flex-start;
+    /* SUPER ADMIN DASHBOARD */
+
+    #superAdminDashboard {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: #f6f2f5;
+      color: #342b35;
+      font-family: Arial,sans-serif;
+      overflow-y: auto;
+    }
+
+    .sa-topbar {
+      background: white;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 12px #0000000d;
+    }
+
+    .sa-brand {
+      font-size: 20px;
+      font-weight: bold;
+      color: #9d5275;
+    }
+
+    .sa-logout {
+      border: 0;
+      background: #a94e70;
+      color: white;
+      padding: 11px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .sa-content {
+      max-width: 1200px;
+      margin: auto;
+      padding: 28px 20px;
+    }
+
+    .sa-welcome {
+      margin-bottom: 25px;
+    }
+
+    .sa-welcome h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .sa-welcome p {
+      color: #766b75;
+      margin: 5px 0;
+    }
+
+    .sa-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin: 25px 0 32px;
+    }
+
+    .sa-stat {
+      background: white;
+      border-radius: 15px;
+      padding: 22px;
+      box-shadow: 0 4px 16px #00000008;
+    }
+
+    .sa-stat span {
+      display: block;
+      color: #766b75;
+      font-size: 14px;
+    }
+
+    .sa-stat strong {
+      display: block;
+      margin-top: 12px;
+      font-size: 28px;
+      color: #a94e70;
+    }
+
+    .sa-section-title {
+      margin: 25px 0 16px;
+      font-size: 21px;
+    }
+
+    .sa-menu {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .sa-menu button {
+      background: white;
+      border: 1px solid #eee1e7;
+      border-radius: 13px;
+      padding: 20px;
+      text-align: left;
+      font-size: 16px;
+      font-weight: bold;
+      color: #493541;
+      cursor: pointer;
+      min-height: 75px;
+    }
+
+    .sa-menu button:hover {
+      border-color: #bd7895;
+      background: #fff9fc;
+    }
+
+    .sa-menu small {
+      display: block;
+      color: #8a7b86;
+      font-weight: normal;
+      margin-top: 7px;
+    }
+
+    .sa-footer {
+      margin-top: 35px;
+      color: #8a7b86;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media(max-width:750px) {
+      .sa-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .sa-menu {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .sa-topbar {
+        padding: 14px;
+      }
+
+      .sa-content {
+        padding: 22px 14px;
+      }
+    }
+
+    @media(max-width:420px) {
+      .sa-menu {
+        grid-template-columns: 1fr;
+      }
+
+      .sa-welcome h1 {
+        font-size: 23px;
       }
     }
   `;
 
   document.head.appendChild(style);
 
+  // =====================================
+  // 7. LOGIN ELEMENTS
+  // =====================================
+
   const overlay = modal.querySelector(".school-login-overlay");
   const closeButton = modal.querySelector(".school-login-close");
+
   const form = document.getElementById("schoolLoginForm");
-  const heading = document.getElementById("loginHeading");
-  const subheading = document.getElementById("loginSubheading");
-  const passwordLabel = document.getElementById("passwordLabel");
-  const phoneInput = document.getElementById("loginPhone");
+  const identityInput = document.getElementById("loginIdentity");
   const passwordInput = document.getElementById("loginPassword");
   const submitButton = document.getElementById("loginSubmit");
   const message = document.getElementById("loginMessage");
 
-  let selectedRole = null;
+  function openLogin() {
+    modal.hidden = false;
+    message.textContent = "";
+    form.reset();
+    identityInput.focus();
+  }
 
   function closeLogin() {
     modal.hidden = true;
     form.reset();
     message.textContent = "";
-    selectedRole = null;
   }
 
   closeButton.addEventListener("click", closeLogin);
 
   overlay.addEventListener("click", event => {
-    if (event.target === overlay) closeLogin();
+    if (event.target === overlay) {
+      closeLogin();
+    }
   });
 
   document.addEventListener("keydown", event => {
@@ -241,38 +439,9 @@
     }
   });
 
-  // OPEN LOGIN
-  function openLogin(role) {
-    selectedRole = role;
-
-    const titles = {
-      parents: "Parents Login",
-      teacher: "Teacher Login",
-      admin: "Admin Login"
-    };
-
-    heading.textContent = titles[role];
-
-    if (role === "parents") {
-      subheading.textContent =
-        "Login using your mobile number and PIN.";
-      passwordLabel.textContent = "6-digit PIN";
-      passwordInput.placeholder = "Enter your 6-digit PIN";
-      passwordInput.inputMode = "numeric";
-      passwordInput.maxLength = 6;
-    } else {
-      subheading.textContent =
-        "Login using your mobile number and password.";
-      passwordLabel.textContent = "Password";
-      passwordInput.placeholder = "Enter your password";
-      passwordInput.inputMode = "text";
-      passwordInput.removeAttribute("maxlength");
-    }
-
-    message.textContent = "";
-    modal.hidden = false;
-    phoneInput.focus();
-  }
+  // =====================================
+  // 8. OPEN ADMIN LOGIN
+  // =====================================
 
   document.querySelectorAll(".login-card").forEach(card => {
     card.addEventListener("click", event => {
@@ -280,78 +449,257 @@
 
       const role = card.dataset.login;
 
-      if (["parents", "teacher", "admin"].includes(role)) {
-        openLogin(role);
+      if (role === "admin") {
+        openLogin();
+      } else {
+        showNotice(
+          "Teacher aur Parent login agle setup mein activate honge."
+        );
       }
     });
   });
 
-  // MOBILE NUMBER FORMAT
-  function formatPhone(value) {
-    let phone = value.replace(/\D/g, "");
+  // =====================================
+  // 9. DASHBOARD COUNTS
+  // =====================================
 
-    if (phone.length === 10) {
-      phone = "+91" + phone;
-    } else if (phone.length === 12 && phone.startsWith("91")) {
-      phone = "+" + phone;
+  async function getCount(table, column, value) {
+    let query = db
+      .from(table)
+      .select("*", { count: "exact", head: true });
+
+    if (column && value) {
+      query = query.eq(column, value);
     }
 
-    return phone;
+    const { count, error } = await query;
+
+    if (error) {
+      console.warn("Count unavailable:", table, error.message);
+      return "—";
+    }
+
+    return count ?? 0;
   }
 
-  // LOGIN THROUGH SUPABASE EDGE FUNCTION
+  // =====================================
+  // 10. SUPER ADMIN DASHBOARD
+  // =====================================
+
+  async function renderSuperAdminDashboard(profile) {
+    document.getElementById("superAdminDashboard")?.remove();
+
+    const dashboard = document.createElement("div");
+    dashboard.id = "superAdminDashboard";
+
+    const schoolName = settings.name || "School Management";
+
+    dashboard.innerHTML = `
+      <header class="sa-topbar">
+        <div class="sa-brand" id="saSchoolName"></div>
+        <button class="sa-logout" id="saLogout">
+          Logout
+        </button>
+      </header>
+
+      <main class="sa-content">
+
+        <section class="sa-welcome">
+          <h1>Super Admin Panel</h1>
+          <p id="saWelcomeName"></p>
+          <p>School Management Control Center</p>
+        </section>
+
+        <h2 class="sa-section-title">
+          Dashboard Overview
+        </h2>
+
+        <section class="sa-stats">
+
+          <div class="sa-stat">
+            <span>Total Students</span>
+            <strong id="saStudentCount">...</strong>
+          </div>
+
+          <div class="sa-stat">
+            <span>Total Teachers</span>
+            <strong id="saTeacherCount">...</strong>
+          </div>
+
+          <div class="sa-stat">
+            <span>Total Parents</span>
+            <strong id="saParentCount">...</strong>
+          </div>
+
+          <div class="sa-stat">
+            <span>Admission Requests</span>
+            <strong id="saAdmissionCount">...</strong>
+          </div>
+
+        </section>
+
+        <h2 class="sa-section-title">
+          School Management
+        </h2>
+
+        <section class="sa-menu">
+
+          <button data-section="Students">
+            Students
+            <small>Student records and profiles</small>
+          </button>
+
+          <button data-section="Teachers">
+            Teachers
+            <small>Teacher accounts and details</small>
+          </button>
+
+          <button data-section="Parents">
+            Parents
+            <small>Parent accounts and access</small>
+          </button>
+
+          <button data-section="Attendance">
+            Attendance
+            <small>Daily attendance records</small>
+          </button>
+
+          <button data-section="Fees">
+            Fees Management
+            <small>Fee records and payments</small>
+          </button>
+
+          <button data-section="Results">
+            Results & Report Cards
+            <small>Marks, grades and reports</small>
+          </button>
+
+          <button data-section="Notices">
+            Notices
+            <small>School announcements</small>
+          </button>
+
+          <button data-section="School Settings">
+            School Settings
+            <small>School name and session</small>
+          </button>
+
+          <button data-section="PDF Backup">
+            PDF Backup
+            <small>School data backup</small>
+          </button>
+
+        </section>
+
+        <div class="sa-footer">
+          Super Admin Access · School Management System
+        </div>
+
+      </main>
+    `;
+
+    document.body.appendChild(dashboard);
+
+    dashboard.querySelector("#saSchoolName").textContent = schoolName;
+    dashboard.querySelector("#saWelcomeName").textContent =
+      "Welcome, " + (profile.full_name || "Super Admin");
+
+    // Load counts
+    const [students, teachers, parents, admissions] =
+      await Promise.all([
+        getCount("students"),
+        getCount("profiles", "role", "teacher"),
+        getCount("profiles", "role", "parent"),
+        getCount("admissions", "status", "pending")
+      ]);
+
+    dashboard.querySelector("#saStudentCount").textContent = students;
+    dashboard.querySelector("#saTeacherCount").textContent = teachers;
+    dashboard.querySelector("#saParentCount").textContent = parents;
+    dashboard.querySelector("#saAdmissionCount").textContent = admissions;
+
+    // Temporary section notices
+    dashboard.querySelectorAll("[data-section]").forEach(button => {
+      button.addEventListener("click", () => {
+        showNotice(
+          button.dataset.section +
+          " management agle development step mein activate hoga."
+        );
+      });
+    });
+
+    // Logout
+    dashboard.querySelector("#saLogout").addEventListener("click", async () => {
+      const button = dashboard.querySelector("#saLogout");
+
+      button.disabled = true;
+      button.textContent = "Please wait...";
+
+      const { error } = await db.auth.signOut();
+
+      if (error) {
+        console.error("Logout error:", error);
+        button.disabled = false;
+        button.textContent = "Logout";
+        showNotice("Logout nahi ho paya. Dobara try karein.");
+        return;
+      }
+
+      dashboard.remove();
+      showNotice("Logout successful.");
+    });
+  }
+
+  // =====================================
+  // 11. SUPER ADMIN EMAIL LOGIN
+  // =====================================
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!selectedRole) return;
-
-    const phone = formatPhone(phoneInput.value.trim());
+    const email = identityInput.value.trim();
     const password = passwordInput.value;
 
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-      message.textContent = "Please enter a valid mobile number.";
-      return;
-    }
-
-    if (selectedRole === "parents" && !/^\d{6}$/.test(password)) {
-      message.textContent = "Please enter your 6-digit PIN.";
-      return;
-    }
-
-    if (!password) {
-      message.textContent = "Please enter your password.";
+    if (!email || !password) {
+      message.textContent = "Email aur password dono bhariye.";
       return;
     }
 
     submitButton.disabled = true;
     submitButton.textContent = "Please wait...";
-    message.textContent = "Checking login details...";
+    message.textContent = "Checking Super Admin login...";
+
+    let loginStage = "Email login";
 
     try {
+      // Direct Supabase Email + Password Login
       const { data: loginData, error: loginError } =
-        await db.functions.invoke("mobile-login", {
-          body: { phone, password }
+        await db.auth.signInWithPassword({
+          email: email,
+          password: password
         });
 
-      if (loginError) throw loginError;
-
-      if (!loginData?.access_token || !loginData?.refresh_token) {
-        throw new Error("Login response is incomplete.");
+      if (loginError) {
+        throw new Error(loginError.message);
       }
 
-      const { error: sessionError } = await db.auth.setSession({
-        access_token: loginData.access_token,
-        refresh_token: loginData.refresh_token
-      });
+      if (!loginData?.user?.id) {
+        throw new Error("Supabase user ID nahi mila.");
+      }
 
-      if (sessionError) throw sessionError;
+      // Verify user session
+      loginStage = "Session verification";
 
-      const { data: authData } = await db.auth.getUser();
+      const { data: authData, error: authError } =
+        await db.auth.getUser();
 
-      if (!authData?.user) {
+      if (authError || !authData?.user) {
         await db.auth.signOut();
-        throw new Error("Login session could not be verified.");
+        throw new Error("Login session verify nahi hua.");
       }
+
+      // Get profile from database
+      loginStage = "Super Admin profile verification";
 
       const { data: profile, error: profileError } = await db
         .from("profiles")
@@ -361,44 +709,43 @@
 
       if (profileError || !profile) {
         await db.auth.signOut();
-        throw new Error("Your school profile is not configured.");
-      }
 
-      const allowedRoles = {
-        parents: ["parent"],
-        teacher: ["teacher"],
-        admin: ["super_admin", "principal"]
-      };
-
-      if (!allowedRoles[selectedRole].includes(profile.role)) {
-        await db.auth.signOut();
         throw new Error(
-          "This account is not authorized for this login."
+          "Profile nahi mila. Supabase profiles table mein User ID check karein."
         );
       }
 
-      const welcomeName = profile.full_name || "User";
+      // Only Super Admin allowed
+      loginStage = "Role verification";
 
+      if (profile.role !== "super_admin") {
+        await db.auth.signOut();
+
+        throw new Error(
+          "Is account ko Super Admin permission nahi mili hai."
+        );
+      }
+
+      // Open dashboard
       closeLogin();
 
-      showNotice(
-        "Welcome " + welcomeName +
-        "! Login successful. Your dashboard setup is the next step."
-      );
+      await renderSuperAdminDashboard(profile);
 
-      console.log("School login successful:", profile.role);
+      console.log("Super Admin login successful.");
 
     } catch (error) {
-      console.error("Login error:", error);
+      console.error("Super Admin login error:", error);
 
       message.textContent =
-        "Login failed. Please check your mobile number, password and account settings.";
+        loginStage + ": " +
+        (error.message || "Unknown error");
+
     } finally {
       submitButton.disabled = false;
       submitButton.textContent = "Login Now";
     }
   });
 
-  console.log("School login system initialized.");
+  console.log("School website initialized.");
 
 })();
