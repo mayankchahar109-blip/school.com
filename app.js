@@ -108,6 +108,7 @@
     const digits = String(phone || "").replace(/\D/g, "");
 
     if (digits.length === 10) return "+91" + digits;
+
     if (digits.length === 12 && digits.startsWith("91")) {
       return "+" + digits;
     }
@@ -139,6 +140,7 @@
 
     .school-modal-box h2 { text-align:center; margin:0 0 8px; }
     .school-modal-box p { text-align:center; color:#716674; }
+
     .school-modal-box label {
       display:block; margin:15px 0 7px; font-weight:bold;
     }
@@ -157,6 +159,7 @@
     }
 
     .school-modal-box button:disabled { opacity:.6; }
+
     .school-close {
       position:absolute; right:14px; top:8px;
       border:0; background:none; font-size:28px; cursor:pointer;
@@ -195,9 +198,14 @@
     .sd-card {
       background:white; border-radius:13px; padding:18px;
       box-shadow:0 3px 14px #00000008; min-width:0;
+      margin-bottom:16px;
     }
 
-    .sd-card strong { display:block; color:#a94e70; font-size:24px; margin-top:8px; }
+    .sd-card strong {
+      display:block; color:#a94e70;
+      font-size:24px; margin-top:8px;
+    }
+
     .sd-actions {
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
       gap:13px; margin:18px 0;
@@ -210,16 +218,25 @@
     }
 
     .sd-actions button { text-align:left; min-height:72px; }
-    .sd-actions small { display:block; font-weight:normal; margin-top:6px; opacity:.85; }
+    .sd-actions small {
+      display:block; font-weight:normal;
+      margin-top:6px; opacity:.85;
+    }
+
     .sd-btn.secondary { background:#776b75; }
     .sd-btn.danger { background:#b33c4b; }
+    .sd-btn.small { padding:8px 10px; font-size:12px; margin:2px; }
 
     .sd-form-grid {
       display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
       gap:12px;
     }
 
-    .sd-field label { display:block; margin-bottom:6px; font-weight:bold; font-size:14px; }
+    .sd-field label {
+      display:block; margin-bottom:6px;
+      font-weight:bold; font-size:14px;
+    }
+
     .sd-field input, .sd-field select {
       width:100%; box-sizing:border-box; padding:12px;
       border:1px solid #dfd0d8; border-radius:8px;
@@ -229,12 +246,19 @@
     .sd-full { grid-column:1/-1; }
     .sd-table-wrap { overflow-x:auto; }
     .sd-table { width:100%; border-collapse:collapse; min-width:650px; }
+
     .sd-table th, .sd-table td {
-      text-align:left; padding:11px; border-bottom:1px solid #eee5ea;
-      font-size:14px;
+      text-align:left; padding:11px;
+      border-bottom:1px solid #eee5ea; font-size:14px;
     }
+
     .sd-table th { background:#fbf5f8; color:#70455b; }
-    .sd-status { padding:12px; background:#f8edf2; border-radius:8px; margin:12px 0; overflow-wrap:anywhere; }
+
+    .sd-status {
+      padding:12px; background:#f8edf2;
+      border-radius:8px; margin:12px 0; overflow-wrap:anywhere;
+    }
+
     .sd-hidden { display:none !important; }
 
     @media(max-width:700px) {
@@ -345,6 +369,16 @@
       passwordLabel.textContent = "6-digit PIN";
     }
 
+    if (mode === "student") {
+      loginTitle.textContent = "Student Login";
+      loginDescription.textContent =
+        "Login using your Student Login Number and 6-digit PIN.";
+      identityLabel.textContent = "Student Login Number";
+      identityInput.placeholder = "Enter Student Login Number";
+      identityInput.type = "text";
+      passwordLabel.textContent = "6-digit PIN";
+    }
+
     modal.hidden = false;
     identityInput.focus();
   }
@@ -392,8 +426,33 @@
       if (type === "admin") openLogin("admin");
       if (type === "teacher") openLogin("teacher");
       if (type === "parents") openLogin("parent");
+      if (type === "student") openLogin("student");
     });
   });
+
+  // Student Login Card automatically add hoga
+  const loginGrid = document.querySelector(".login-grid");
+
+  if (loginGrid && !document.querySelector('[data-login="student"]')) {
+    const studentCard = document.createElement("a");
+
+    studentCard.className = "login-card";
+    studentCard.href = "#student";
+    studentCard.dataset.login = "student";
+
+    studentCard.innerHTML = `
+      <div style="font-size:42px">🎓</div>
+      <strong>Student Login</strong>
+      <span class="login-button">Login Now <b>→</b></span>
+    `;
+
+    studentCard.addEventListener("click", event => {
+      event.preventDefault();
+      openLogin("student");
+    });
+
+    loginGrid.appendChild(studentCard);
+  }
 
   // =====================================
   // 6. AUTHENTICATION
@@ -430,9 +489,7 @@
     });
 
     if (error) {
-      throw new Error(
-        data?.error || error.message || "Mobile login failed."
-      );
+      throw new Error(data?.error || error.message || "Mobile login failed.");
     }
 
     if (!data?.access_token || !data?.refresh_token) {
@@ -447,6 +504,46 @@
     if (sessionError) throw new Error(sessionError.message);
 
     return await getMyProfile();
+  }
+
+  async function studentLogin(loginNumber, pin) {
+    const cleanNumber = loginNumber.trim().toUpperCase();
+
+    if (!/^[A-Z0-9_-]{3,30}$/.test(cleanNumber)) {
+      throw new Error("Student Login Number sahi format mein dalein.");
+    }
+
+    if (!/^\d{6}$/.test(pin)) {
+      throw new Error("Student PIN 6 digits ka hona chahiye.");
+    }
+
+    const { data, error } = await db.functions.invoke("student-login", {
+      body: {
+        login_number: cleanNumber,
+        pin: pin
+      }
+    });
+
+    if (error || !data?.access_token || !data?.refresh_token) {
+      throw new Error(
+        data?.error || error?.message || "Student login failed."
+      );
+    }
+
+    const { error: sessionError } = await db.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token
+    });
+
+    if (sessionError) throw new Error(sessionError.message);
+
+    const profile = await getMyProfile();
+
+    if (normalizeRole(profile.role) !== "student") {
+      throw new Error("Ye Student account nahi hai.");
+    }
+
+    return profile;
   }
 
   loginForm.addEventListener("submit", async event => {
@@ -467,21 +564,29 @@
     try {
       let profile;
 
-      if (loginMode === "super_admin" ||
-          (loginMode === "admin" && loginRole.value === "super_admin")) {
+      // Student login
+      if (loginMode === "student") {
+        profile = await studentLogin(identity, password);
 
+      // Super Admin login
+      } else if (
+        loginMode === "super_admin" ||
+        (loginMode === "admin" && loginRole.value === "super_admin")
+      ) {
         const { error } = await db.auth.signInWithPassword({
           email: identity,
           password
         });
 
         if (error) throw new Error(error.message);
+
         profile = await getMyProfile();
 
         if (normalizeRole(profile.role) !== "super_admin") {
           throw new Error("Ye account Super Admin nahi hai.");
         }
 
+      // Principal, Admin, Teacher and Parent login
       } else {
         profile = await mobileLogin(identity, password);
 
@@ -544,6 +649,7 @@
   let dashboard = null;
   let studentRows = [];
   let editingStudentId = null;
+  let currentProfile = null;
 
   const classOptions = [
     "Nursery", "LKG", "UKG",
@@ -559,13 +665,15 @@
     const isAdmin = isPrincipalAdmin(role);
     const isTeacher = role === "teacher";
     const isParent = role === "parent";
+    const isStudent = role === "student";
 
     dashboard = document.createElement("div");
     dashboard.id = "schoolDashboard";
 
     const roleName = isSA ? "Super Admin" :
       isAdmin ? "Principal / Admin" :
-      isTeacher ? "Teacher" : "Parent";
+      isTeacher ? "Teacher" :
+      isParent ? "Parent" : "Student";
 
     dashboard.innerHTML = `
       <header class="sd-top">
@@ -578,9 +686,7 @@
         <p class="sd-muted" id="sdWelcome"></p>
 
         <section id="sdStats" class="sd-grid"></section>
-
         <section id="sdMenu" class="sd-actions"></section>
-
         <section id="sdWorkArea"></section>
 
         <p class="sd-muted" style="text-align:center;margin-top:35px">
@@ -616,8 +722,10 @@
 
     function addMenu(label, description, callback) {
       const button = document.createElement("button");
+
       button.innerHTML =
         `${escapeHTML(label)}<small>${escapeHTML(description)}</small>`;
+
       button.addEventListener("click", callback);
       menu.appendChild(button);
     }
@@ -636,36 +744,81 @@
       addStat("Total Parents", String(parents));
       addStat("Pending Admissions", String(admissions));
 
-      addMenu("Create User Account", "Teacher, Parent, Principal/Admin", showCreateAccount);
-      addMenu("Students", "Add, edit and manage students", showStudents);
-      addMenu("Refresh Dashboard", "Update dashboard counts", () => renderDashboard(profile));
+      addMenu(
+        "Create User Account",
+        "Teacher, Parent, Principal/Admin",
+        showCreateAccount
+      );
+
+      addMenu(
+        "Students",
+        "Add, edit, delete and create student login",
+        showStudents
+      );
+
+      addMenu(
+        "Refresh Dashboard",
+        "Update dashboard counts",
+        () => renderDashboard(profile)
+      );
 
     } else if (isAdmin) {
       const students = await getCount("students");
+
       addStat("Total Students", String(students));
       addStat("Your Role", "Principal / Admin");
 
-      addMenu("Students", "Add, edit and manage students", showStudents);
-      addMenu("Attendance", "Attendance module will be activated next", () =>
+      addMenu(
+        "Students",
+        "Add, edit, delete and create student login",
+        showStudents
+      );
+
+      addMenu("Attendance", "Attendance module", () =>
         showWorkMessage("Attendance module abhi activate hona baaki hai."));
+
       addMenu("Fees", "Fee management module", () =>
         showWorkMessage("Fees module abhi activate hona baaki hai."));
+
       addMenu("Results", "Student results module", () =>
         showWorkMessage("Results module abhi activate hona baaki hai."));
+
       addMenu("Notices", "School notices module", () =>
         showWorkMessage("Notices module abhi activate hona baaki hai."));
 
     } else if (isTeacher) {
       addStat("Your Role", "Teacher");
-      addMenu("My Students", "Students in your assigned classes", showTeacherStudents);
-      addMenu("Attendance", "Attendance module will be activated next", () =>
+
+      addMenu(
+        "My Students",
+        "Students in your assigned classes",
+        showTeacherStudents
+      );
+
+      addMenu("Attendance", "Attendance module", () =>
         showWorkMessage("Attendance module abhi activate hona baaki hai."));
+
       addMenu("Results", "Results module", () =>
         showWorkMessage("Results module abhi activate hona baaki hai."));
 
     } else if (isParent) {
       addStat("Your Role", "Parent");
-      addMenu("My Child / Children", "View linked student records", showParentChildren);
+
+      addMenu(
+        "My Child / Children",
+        "View linked student records",
+        showParentChildren
+      );
+
+    } else if (isStudent) {
+      addStat("Your Role", "Student");
+
+      addMenu(
+        "My Profile",
+        "View your own student details",
+        showStudentProfile
+      );
+
     } else {
       throw new Error("Is account ka role allowed nahi hai.");
     }
@@ -680,6 +833,8 @@
 
       dashboard.remove();
       dashboard = null;
+      currentProfile = null;
+
       showNotice("Logout successful.");
     });
   }
@@ -691,6 +846,7 @@
     const card = document.createElement("div");
     card.className = "sd-card";
     card.textContent = message;
+
     area.appendChild(card);
   }
 
@@ -789,13 +945,15 @@
 
         if (password.length < 6) {
           status.hidden = false;
-          status.textContent = "Password/PIN minimum 6 characters ka hona chahiye.";
+          status.textContent =
+            "Password/PIN minimum 6 characters ka hona chahiye.";
           return;
         }
 
         if (role === "parent" && !/^\d{6,}$/.test(password)) {
           status.hidden = false;
-          status.textContent = "Parent PIN mein kam se kam 6 digits hone chahiye.";
+          status.textContent =
+            "Parent PIN mein kam se kam 6 digits hone chahiye.";
           return;
         }
 
@@ -844,7 +1002,7 @@
   // =====================================
 
   function showStudents() {
-    if (!canManageStudents(currentProfile.role)) {
+    if (!currentProfile || !canManageStudents(currentProfile.role)) {
       showNotice("Aapko student management ki permission nahi hai.");
       return;
     }
@@ -885,7 +1043,8 @@
 
             <div class="sd-field">
               <label>Academic Session</label>
-              <input id="studentSession" required value="${escapeHTML(settings.academicSession || "2026-2027")}">
+              <input id="studentSession" required
+                value="${escapeHTML(settings.academicSession || "2026-2027")}">
             </div>
 
             <div class="sd-field">
@@ -898,15 +1057,18 @@
           <button class="sd-btn" type="submit" id="studentSave">
             Save Student
           </button>
+
           <button class="sd-btn secondary" type="button" id="studentCancel">
             Clear
           </button>
+
           <div class="sd-status" id="studentStatus" hidden></div>
         </form>
       </div>
 
       <div class="sd-card">
         <h2>Student Records</h2>
+
         <input id="studentSearch" placeholder="Search student..."
           style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:8px">
 
@@ -916,8 +1078,12 @@
           <table class="sd-table">
             <thead>
               <tr>
-                <th>Admission No.</th><th>Name</th><th>Class</th>
-                <th>Section</th><th>Session</th><th>Actions</th>
+                <th>Admission No.</th>
+                <th>Name</th>
+                <th>Class</th>
+                <th>Section</th>
+                <th>Session</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="studentTableBody"></tbody>
@@ -931,27 +1097,40 @@
     area.querySelector("#studentCancel").addEventListener("click", () => {
       area.querySelector("#studentForm").reset();
       editingStudentId = null;
+
+      area.querySelector("#studentSession").value =
+        settings.academicSession || "2026-2027";
+
       area.querySelector("#studentSave").textContent = "Save Student";
+      area.querySelector("#studentStatus").hidden = true;
     });
 
-    area.querySelector("#studentSearch").addEventListener("input", renderStudents);
+    area.querySelector("#studentSearch").addEventListener(
+      "input",
+      renderStudents
+    );
 
-    area.querySelector("#studentForm").addEventListener("submit", saveStudent);
+    area.querySelector("#studentForm").addEventListener(
+      "submit",
+      saveStudent
+    );
 
     loadStudents();
   }
-
-  let currentProfile = null;
 
   async function loadStudents() {
     if (!dashboard) return;
 
     const status = dashboard.querySelector("#studentListStatus");
+    if (!status) return;
+
     status.textContent = "Loading students...";
 
     const { data, error } = await db
       .from("students")
-      .select("id, admission_number, full_name, class_name, section, academic_session, date_of_birth")
+      .select(
+        "id, admission_number, full_name, class_name, section, academic_session, date_of_birth"
+      )
       .order("full_name");
 
     if (error) {
@@ -961,6 +1140,7 @@
 
     studentRows = data || [];
     status.textContent = "Total students: " + studentRows.length;
+
     renderStudents();
   }
 
@@ -980,12 +1160,15 @@
         student.full_name,
         student.admission_number,
         student.class_name
-      ].some(value => String(value || "").toLowerCase().includes(search))
+      ].some(value =>
+        String(value || "").toLowerCase().includes(search)
+      )
     );
 
     if (!filtered.length) {
       const row = body.insertRow();
       const cell = row.insertCell();
+
       cell.colSpan = 6;
       cell.textContent = "Koi student record nahi mila.";
       return;
@@ -1007,19 +1190,167 @@
       const actions = row.insertCell();
 
       const edit = document.createElement("button");
-      edit.className = "sd-btn";
+      edit.className = "sd-btn small";
       edit.textContent = "Edit";
       edit.addEventListener("click", () => editStudent(student));
 
+      const login = document.createElement("button");
+      login.className = "sd-btn small";
+      login.textContent = "Login Setup / Reset";
+      login.addEventListener("click", () => showStudentLoginSetup(student));
+
       const del = document.createElement("button");
-      del.className = "sd-btn danger";
+      del.className = "sd-btn danger small";
       del.textContent = "Delete";
-      del.style.marginLeft = "5px";
       del.addEventListener("click", () => deleteStudent(student));
 
-      actions.append(edit, del);
+      actions.append(edit, login, del);
     });
   }
+
+  // =====================================
+  // 11. STUDENT LOGIN CREATE / RESET
+  // =====================================
+
+  function showStudentLoginSetup(student) {
+    if (!currentProfile || !canManageStudents(currentProfile.role)) {
+      showNotice("Aapko ye permission nahi hai.");
+      return;
+    }
+
+    const area = dashboard.querySelector("#sdWorkArea");
+
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>Student Login Setup / Reset</h2>
+
+        <p class="sd-muted">
+          Student: <strong>${escapeHTML(student.full_name)}</strong><br>
+          Admission Number: ${escapeHTML(student.admission_number)}
+        </p>
+
+        <p class="sd-muted">
+          Student Login Number, Admission Number se alag rakhein.
+          Student ko ye Login Number aur 6-digit PIN diya jayega.
+        </p>
+
+        <form id="studentLoginSetupForm">
+          <div class="sd-form-grid">
+
+            <div class="sd-field">
+              <label for="studentLoginNumber">Student Login Number</label>
+              <input id="studentLoginNumber"
+                required minlength="3" maxlength="30"
+                pattern="[A-Za-z0-9_-]{3,30}"
+                placeholder="Example: STU1001">
+            </div>
+
+            <div class="sd-field">
+              <label for="studentLoginPin">6-digit PIN</label>
+              <input id="studentLoginPin"
+                type="password" required
+                inputmode="numeric" maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="Enter 6-digit PIN">
+            </div>
+
+          </div>
+
+          <button class="sd-btn" id="studentLoginSave" type="submit">
+            Save Student Login
+          </button>
+
+          <button class="sd-btn secondary" id="studentLoginBack" type="button">
+            Back to Students
+          </button>
+
+          <div class="sd-status" id="studentLoginStatus" hidden></div>
+        </form>
+      </div>
+    `;
+
+    area.querySelector("#studentLoginBack").addEventListener(
+      "click",
+      showStudents
+    );
+
+    area.querySelector("#studentLoginSetupForm").addEventListener(
+      "submit",
+      async event => {
+        event.preventDefault();
+
+        const login_number = area.querySelector("#studentLoginNumber")
+          .value.trim().toUpperCase();
+
+        const pin = area.querySelector("#studentLoginPin").value;
+
+        const status = area.querySelector("#studentLoginStatus");
+        const button = area.querySelector("#studentLoginSave");
+
+        if (!/^[A-Z0-9_-]{3,30}$/.test(login_number)) {
+          status.hidden = false;
+          status.textContent =
+            "Login Number 3 se 30 characters ka hona chahiye. Sirf letters, numbers, _ aur - use karein.";
+          return;
+        }
+
+        if (!/^\d{6}$/.test(pin)) {
+          status.hidden = false;
+          status.textContent = "PIN bilkul 6 digits ka hona chahiye.";
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Saving...";
+        status.hidden = false;
+        status.textContent = "Student login create/update ho raha hai...";
+
+        try {
+          const { data, error } = await db.functions.invoke(
+            "manage-student-login",
+            {
+              body: {
+                student_id: student.id,
+                login_number,
+                pin
+              }
+            }
+          );
+
+          if (error) {
+            throw new Error(data?.error || error.message);
+          }
+
+          if (!data?.success) {
+            throw new Error(
+              data?.error || "Student login create/update nahi hua."
+            );
+          }
+
+          status.textContent =
+            "Student login successfully save ho gaya. Login Number: " +
+            login_number +
+            ". PIN student ko surakshit tareeke se de dein.";
+
+          area.querySelector("#studentLoginPin").value = "";
+
+          showNotice("Student Login successfully save ho gaya.");
+
+        } catch (error) {
+          console.error("Student login setup error:", error);
+          status.textContent = "Error: " + error.message;
+
+        } finally {
+          button.disabled = false;
+          button.textContent = "Save Student Login";
+        }
+      }
+    );
+  }
+
+  // =====================================
+  // 12. SAVE / EDIT / DELETE STUDENT
+  // =====================================
 
   async function saveStudent(event) {
     event.preventDefault();
@@ -1037,9 +1368,13 @@
       date_of_birth: area.querySelector("#studentDob").value || null
     };
 
-    if (!student.admission_number || !student.full_name ||
-        !student.class_name || !student.section ||
-        !student.academic_session) {
+    if (
+      !student.admission_number ||
+      !student.full_name ||
+      !student.class_name ||
+      !student.section ||
+      !student.academic_session
+    ) {
       status.hidden = false;
       status.textContent = "Sabhi zaroori details bhariye.";
       return;
@@ -1053,7 +1388,8 @@
 
       if (editingStudentId) {
         result = await db.from("students")
-          .update(student).eq("id", editingStudentId);
+          .update(student)
+          .eq("id", editingStudentId);
       } else {
         result = await db.from("students").insert(student);
       }
@@ -1061,11 +1397,14 @@
       if (result.error) throw result.error;
 
       editingStudentId = null;
+
       area.querySelector("#studentForm").reset();
+
       area.querySelector("#studentSession").value =
         settings.academicSession || "2026-2027";
 
       button.textContent = "Save Student";
+
       await loadStudents();
       showNotice("Student record save ho gaya.");
 
@@ -1075,33 +1414,54 @@
 
     } finally {
       button.disabled = false;
-      if (dashboard) button.textContent =
-        editingStudentId ? "Update Student" : "Save Student";
+
+      if (dashboard) {
+        button.textContent =
+          editingStudentId ? "Update Student" : "Save Student";
+      }
     }
   }
 
   function editStudent(student) {
     const area = dashboard.querySelector("#sdWorkArea");
+
     editingStudentId = student.id;
 
-    area.querySelector("#studentAdmission").value = student.admission_number || "";
-    area.querySelector("#studentName").value = student.full_name || "";
-    area.querySelector("#studentClass").value = student.class_name || "";
-    area.querySelector("#studentSection").value = student.section || "";
-    area.querySelector("#studentSession").value = student.academic_session || "";
-    area.querySelector("#studentDob").value = student.date_of_birth || "";
+    area.querySelector("#studentAdmission").value =
+      student.admission_number || "";
+
+    area.querySelector("#studentName").value =
+      student.full_name || "";
+
+    area.querySelector("#studentClass").value =
+      student.class_name || "";
+
+    area.querySelector("#studentSection").value =
+      student.section || "";
+
+    area.querySelector("#studentSession").value =
+      student.academic_session || "";
+
+    area.querySelector("#studentDob").value =
+      student.date_of_birth || "";
+
     area.querySelector("#studentSave").textContent = "Update Student";
 
-    area.querySelector("#studentForm").scrollIntoView({ behavior: "smooth" });
+    area.querySelector("#studentForm").scrollIntoView({
+      behavior: "smooth"
+    });
   }
 
   async function deleteStudent(student) {
-    if (!confirm("Kya " + student.full_name + " ka record delete karna hai?")) {
+    if (!confirm(
+      "Kya " + student.full_name + " ka record delete karna hai?"
+    )) {
       return;
     }
 
     const { error } = await db.from("students")
-      .delete().eq("id", student.id);
+      .delete()
+      .eq("id", student.id);
 
     if (error) {
       showNotice("Delete nahi hua: " + error.message);
@@ -1113,18 +1473,23 @@
   }
 
   // =====================================
-  // 11. TEACHER: ASSIGNED STUDENTS
+  // 13. TEACHER: ASSIGNED STUDENTS
   // =====================================
 
   async function showTeacherStudents() {
     const area = dashboard.querySelector("#sdWorkArea");
+
     area.innerHTML = `
       <div class="sd-card">
         <h2>My Assigned Students</h2>
+
         <div class="sd-status" id="teacherStudentStatus">Loading...</div>
+
         <div class="sd-table-wrap">
           <table class="sd-table">
-            <thead><tr><th>Name</th><th>Class</th><th>Section</th></tr></thead>
+            <thead>
+              <tr><th>Name</th><th>Class</th><th>Section</th></tr>
+            </thead>
             <tbody id="teacherStudentBody"></tbody>
           </table>
         </div>
@@ -1140,12 +1505,14 @@
       .eq("teacher_id", currentProfile.id);
 
     if (assignmentError) {
-      status.textContent = "Assigned classes load nahi hui: " + assignmentError.message;
+      status.textContent =
+        "Assigned classes load nahi hui: " + assignmentError.message;
       return;
     }
 
     if (!assignments?.length) {
-      status.textContent = "Abhi aapko koi class assign nahi ki gayi hai.";
+      status.textContent =
+        "Abhi aapko koi class assign nahi ki gayi hai.";
       return;
     }
 
@@ -1155,11 +1522,12 @@
       .order("full_name");
 
     if (error) {
-      status.textContent = "Students load nahi hue: " + error.message;
+      status.textContent =
+        "Students load nahi hue: " + error.message;
       return;
     }
 
-    const allowed = students.filter(student =>
+    const allowed = (students || []).filter(student =>
       assignments.some(a =>
         a.class_name === student.class_name &&
         (!a.section || a.section === student.section)
@@ -1170,6 +1538,7 @@
 
     allowed.forEach(student => {
       const row = body.insertRow();
+
       row.insertCell().textContent = student.full_name;
       row.insertCell().textContent = student.class_name;
       row.insertCell().textContent = student.section || "—";
@@ -1177,18 +1546,28 @@
   }
 
   // =====================================
-  // 12. PARENT: LINKED CHILDREN
+  // 14. PARENT: LINKED CHILDREN
   // =====================================
 
   async function showParentChildren() {
     const area = dashboard.querySelector("#sdWorkArea");
+
     area.innerHTML = `
       <div class="sd-card">
         <h2>My Child / Children</h2>
+
         <div class="sd-status" id="parentChildStatus">Loading...</div>
+
         <div class="sd-table-wrap">
           <table class="sd-table">
-            <thead><tr><th>Admission No.</th><th>Name</th><th>Class</th><th>Section</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Admission No.</th>
+                <th>Name</th>
+                <th>Class</th>
+                <th>Section</th>
+              </tr>
+            </thead>
             <tbody id="parentChildBody"></tbody>
           </table>
         </div>
@@ -1204,12 +1583,14 @@
       .eq("parent_id", currentProfile.id);
 
     if (linkError) {
-      status.textContent = "Student link load nahi hua: " + linkError.message;
+      status.textContent =
+        "Student link load nahi hua: " + linkError.message;
       return;
     }
 
     if (!links?.length) {
-      status.textContent = "Abhi is Parent account se koi student link nahi hai. School Admin se sampark karein.";
+      status.textContent =
+        "Abhi is Parent account se koi student link nahi hai. School Admin se sampark karein.";
       return;
     }
 
@@ -1221,14 +1602,16 @@
       .in("id", ids);
 
     if (error) {
-      status.textContent = "Student details load nahi hui: " + error.message;
+      status.textContent =
+        "Student details load nahi hui: " + error.message;
       return;
     }
 
-    status.textContent = "Linked children: " + students.length;
+    status.textContent = "Linked children: " + (students || []).length;
 
-    students.forEach(student => {
+    (students || []).forEach(student => {
       const row = body.insertRow();
+
       row.insertCell().textContent = student.admission_number || "—";
       row.insertCell().textContent = student.full_name || "—";
       row.insertCell().textContent = student.class_name || "—";
@@ -1237,13 +1620,97 @@
   }
 
   // =====================================
-  // 13. SESSION RESTORE
+  // 15. STUDENT: OWN PROFILE
+  // =====================================
+
+  async function showStudentProfile() {
+    const area = dashboard.querySelector("#sdWorkArea");
+
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>My Student Profile</h2>
+        <div class="sd-status" id="myStudentStatus">
+          Student details load ho rahi hain...
+        </div>
+        <div id="myStudentDetails"></div>
+      </div>
+    `;
+
+    const status = area.querySelector("#myStudentStatus");
+    const details = area.querySelector("#myStudentDetails");
+
+    try {
+      const { data: authData, error: authError } =
+        await db.auth.getUser();
+
+      if (authError || !authData?.user) {
+        throw new Error("Student session verify nahi hua.");
+      }
+
+      const studentId = authData.user.user_metadata?.student_id;
+
+      if (!studentId) {
+        throw new Error(
+          "Student ID nahi mili. School Admin se sampark karein."
+        );
+      }
+
+      const { data: student, error } = await db
+        .from("students")
+        .select(
+          "admission_number, full_name, class_name, section, academic_session, date_of_birth"
+        )
+        .eq("id", studentId)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!student) {
+        throw new Error("Aapka student record nahi mila.");
+      }
+
+      status.textContent = "Your student details:";
+
+      const fields = [
+        ["Student Name", student.full_name],
+        ["Admission Number", student.admission_number],
+        ["Class", student.class_name],
+        ["Section", student.section],
+        ["Academic Session", student.academic_session],
+        ["Date of Birth", student.date_of_birth]
+      ];
+
+      const table = document.createElement("table");
+      table.className = "sd-table";
+
+      fields.forEach(([label, value]) => {
+        const row = table.insertRow();
+
+        const heading = document.createElement("th");
+        heading.textContent = label;
+
+        const cell = row.insertCell();
+        cell.textContent = value || "—";
+
+        row.prepend(heading);
+      });
+
+      details.appendChild(table);
+
+    } catch (error) {
+      status.textContent = "Details load nahi hui: " + error.message;
+    }
+  }
+
+  // =====================================
+  // 16. SESSION RESTORE
   // =====================================
 
   db.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT" && dashboard) {
       dashboard.remove();
       dashboard = null;
+      currentProfile = null;
     }
   });
 
@@ -1255,13 +1722,14 @@
     try {
       currentProfile = await getMyProfile();
       await renderDashboard(currentProfile);
+
     } catch (error) {
       console.warn("Session restore failed:", error.message);
       await db.auth.signOut();
     }
   }
 
-  // Keep profile available to dashboard modules
+  // Dashboard ke liye current profile set karein
   const originalRenderDashboard = renderDashboard;
 
   renderDashboard = async function(profile) {
