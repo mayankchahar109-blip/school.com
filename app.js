@@ -9,10 +9,7 @@
   let SCHOOL_NAME = settings.name || "Your School Name";
 
   function applySchoolSettings() {
-    SCHOOL_NAME =
-      settings.name ||
-      settings.schoolName ||
-      "Your School Name";
+    SCHOOL_NAME = settings.name || "Your School Name";
 
     document.querySelectorAll("[data-school-name]").forEach(el => {
       el.textContent = SCHOOL_NAME;
@@ -29,10 +26,10 @@
     };
 
     Object.entries(textMap).forEach(([selector, value]) => {
-      if (value == null) return;
-
       document.querySelectorAll(selector).forEach(el => {
-        el.textContent = value;
+        if (value !== undefined && value !== null) {
+          el.textContent = value;
+        }
       });
     });
 
@@ -103,26 +100,17 @@
     if (data) {
       settings = {
         ...settings,
-
-        name: data.school_name || settings.name || "",
-        schoolName: data.school_name || settings.schoolName || "",
-
+        name: data.school_name || settings.name,
         address: data.address || "",
-
-        // Database ke actual column names
-        principal: data.principal_name || data.principal || "",
-        contact: data.contact_number || data.contact || "",
-
+        principal: data.principal || "",
+        contact: data.contact || "",
         academicSession: data.academic_session || "2026-2027",
-
         tagline: data.tagline || "",
         eyebrow: data.eyebrow || "",
         headline: data.headline || "",
         description: data.description || "",
-
-        logoUrl: data.logo_url || data.school_logo_url || "",
-
-        primaryColor: data.primary_color || "#1E40AF"
+        logoUrl: data.logo_url || "",
+        primaryColor: data.primary_color || "#a94e70"
       };
     }
 
@@ -148,11 +136,9 @@
     role = normalizeRole(role);
 
     if (role === "super_admin") return "Super Admin";
-
     if (["principal", "admin", "principal_admin"].includes(role)) {
       return "Principal / Admin";
     }
-
     if (role === "teacher") return "Teacher";
     if (role === "parent") return "Parent";
 
@@ -270,7 +256,7 @@
 
   style.textContent = `
     :root {
-      --school-primary: #1E40AF;
+      --school-primary: #a94e70;
     }
 
     .school-modal-overlay {
@@ -403,7 +389,7 @@
       border-bottom:1px solid #eee5ea; font-size:14px;
     }
 
-    .sd-table th { background:#fbf5f8; color:var(--school-primary); }
+    .sd-table th { background:#fbf5f8; color:#70455b; }
 
     .sd-status {
       padding:12px; background:#f8edf2;
@@ -848,7 +834,6 @@
     const area = setWork(`
       <div class="sd-card">
         <h2>Website Customization</h2>
-
         <p class="sd-muted">
           Yahan se school ki public website ka naam, logo aur homepage details badal sakte hain.
         </p>
@@ -872,7 +857,7 @@
 
             <div class="sd-field">
               <label for="customColor">Website Primary Colour</label>
-              <input id="customColor" type="color" value="#1E40AF">
+              <input id="customColor" type="color" value="#a94e70">
             </div>
 
             <div class="sd-field sd-full">
@@ -901,24 +886,16 @@
       </div>
     `);
 
-    if (!area) return;
-
     area.querySelector("#customSchoolName").value = settings.name || "";
     area.querySelector("#customPrincipal").value = settings.principal || "";
     area.querySelector("#customContact").value = settings.contact || "";
-
     area.querySelector("#customSession").value =
       settings.academicSession || "2026-2027";
-
     area.querySelector("#customLogo").value = settings.logoUrl || "";
     area.querySelector("#customTagline").value = settings.tagline || "";
     area.querySelector("#customEyebrow").value = settings.eyebrow || "";
-
     area.querySelector("#customColor").value =
-      /^#[0-9a-fA-F]{6}$/.test(settings.primaryColor || "")
-        ? settings.primaryColor
-        : "#1E40AF";
-
+      settings.primaryColor || "#a94e70";
     area.querySelector("#customAddress").value = settings.address || "";
     area.querySelector("#customHeadline").value = settings.headline || "";
     area.querySelector("#customDescription").value = settings.description || "";
@@ -964,31 +941,10 @@
         return;
       }
 
-      if (!normalizePhone(contact)) {
+      if (!/^(?:\+91)?[6-9]\d{9}$/.test(contact.replace(/[\s-]/g, ""))) {
         statusMessage(
           "schoolSettingsStatus",
           "Sahi Indian mobile number dalein.",
-          true
-        );
-        return;
-      }
-
-      if (!/^#[0-9a-fA-F]{6}$/.test(primaryColor)) {
-        statusMessage(
-          "schoolSettingsStatus",
-          "Website colour sahi select karein.",
-          true
-        );
-        return;
-      }
-
-      if (
-        logoUrl &&
-        !/^https?:\/\//i.test(logoUrl)
-      ) {
-        statusMessage(
-          "schoolSettingsStatus",
-          "Logo ka valid HTTPS ya HTTP URL dalein.",
           true
         );
         return;
@@ -999,23 +955,18 @@
       button.textContent = "Saving...";
 
       try {
-        // IMPORTANT:
-        // Database ke actual columns principal_name aur contact_number hain.
-        // principal aur contact naam ke columns ko update nahi karna hai.
-
         const updateData = {
           school_name: schoolName,
-          principal_name: principal,
-          contact_number: normalizePhone(contact),
+          principal,
+          contact,
           academic_session: academicSession,
           logo_url: logoUrl || null,
-          tagline: tagline || null,
-          eyebrow: eyebrow || null,
+          tagline,
+          eyebrow,
           primary_color: primaryColor,
-          address: address,
-          headline: headline,
-          description: description,
-          updated_at: new Date().toISOString()
+          address,
+          headline,
+          description
         };
 
         const { data, error } = await db
@@ -1025,42 +976,28 @@
           .select("id")
           .maybeSingle();
 
-        if (error) {
-          throw new Error(error.message);
-        }
+        if (error) throw error;
 
         if (!data) {
           throw new Error(
-            "Settings save nahi hui. Supabase mein school_settings UPDATE policy check karein."
+            "Settings save nahi hui. Supabase mein school_settings ki UPDATE policy check karein."
           );
         }
 
-        // Database se fresh settings dobara load karein.
         await loadPublicSchoolSettings();
 
-        // Dashboard ka school name aur colour update karein.
         dashboard.querySelector("#sdSchoolName").textContent = SCHOOL_NAME;
 
-        document.documentElement.style.setProperty(
-          "--school-primary",
-          settings.primaryColor || primaryColor
-        );
-
         statusMessage(
           "schoolSettingsStatus",
-          "Website settings successfully save ho gayi. Ab public website ko refresh karein."
+          "Website settings successfully save ho gayi. Public website refresh karne par naye changes dikhne chahiye."
         );
 
-        showNotice("Website settings successfully save ho gayi.");
+        showNotice("Website settings save ho gayi.");
 
       } catch (error) {
-        console.error("Website settings save error:", error);
-
-        statusMessage(
-          "schoolSettingsStatus",
-          error.message || "Website settings save nahi hui.",
-          true
-        );
+        console.error(error);
+        statusMessage("schoolSettingsStatus", error.message, true);
 
       } finally {
         button.disabled = false;
@@ -2238,4 +2175,211 @@
     }
 
     if (!assignments?.length) {
-      status.text
+      status.textContent = "Abhi koi class assign nahi hai.";
+      return;
+    }
+
+    const { data: students, error: studentError } = await db.from("students")
+      .select("full_name, class_name, section")
+      .order("full_name");
+
+    if (studentError) {
+      status.textContent = studentError.message;
+      return;
+    }
+
+    const allowed = (students || []).filter(student =>
+      assignments.some(a =>
+        a.class_name === student.class_name &&
+        (!a.section || a.section === student.section)
+      )
+    );
+
+    allowed.forEach(s => {
+      addTableRow(body, [s.full_name, s.class_name, s.section]);
+    });
+
+    status.textContent = "Assigned students: " + allowed.length;
+  }
+
+  // ==========================================
+  // 21. PARENT CHILDREN
+  // ==========================================
+
+  async function showParentChildren() {
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>My Children</h2>
+        <div class="sd-status" id="parentChildStatus">Loading...</div>
+
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th>Admission No.</th><th>Name</th><th>Class</th><th>Section</th>
+              </tr>
+            </thead>
+            <tbody id="parentChildBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    const status = area.querySelector("#parentChildStatus");
+    const body = area.querySelector("#parentChildBody");
+
+    const { data: links, error } = await db.from("parent_students")
+      .select("student_id")
+      .eq("parent_id", currentProfile.id);
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    if (!links?.length) {
+      status.textContent = "Abhi koi student link nahi hai.";
+      return;
+    }
+
+    const ids = links.map(x => x.student_id);
+
+    const { data: students, error: studentError } = await db.from("students")
+      .select("admission_number, full_name, class_name, section")
+      .in("id", ids);
+
+    if (studentError) {
+      status.textContent = studentError.message;
+      return;
+    }
+
+    (students || []).forEach(s => {
+      addTableRow(body, [
+        s.admission_number,
+        s.full_name,
+        s.class_name,
+        s.section
+      ]);
+    });
+
+    status.textContent = "Linked children: " + (students || []).length;
+  }
+
+  // ==========================================
+  // 22. ADMISSIONS
+  // ==========================================
+
+  async function showAdmissions() {
+    if (!isSchoolAdmin()) {
+      showNotice("Permission nahi hai.");
+      return;
+    }
+
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>Admission Applications</h2>
+        <div class="sd-status" id="admissionStatus">Loading...</div>
+
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th>Student</th><th>Parent</th><th>Phone</th>
+                <th>Class</th><th>Status</th><th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="admissionBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    const status = area.querySelector("#admissionStatus");
+    const body = area.querySelector("#admissionBody");
+
+    const { data, error } = await db.from("admissions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    (data || []).forEach(admission => {
+      const row = body.insertRow();
+
+      [
+        admission.student_name,
+        admission.parent_name,
+        admission.phone,
+        admission.class_applied,
+        admission.status
+      ].forEach(v => row.insertCell().textContent = v || "—");
+
+      const cell = row.insertCell();
+      const select = document.createElement("select");
+
+      ["pending", "approved", "rejected"].forEach(s => {
+        select.add(new Option(s, s));
+      });
+
+      select.value = admission.status || "pending";
+
+      const button = document.createElement("button");
+      button.className = "sd-btn small";
+      button.textContent = "Save";
+
+      button.onclick = async () => {
+        const { error: updateError } = await db.from("admissions")
+          .update({ status: select.value })
+          .eq("id", admission.id);
+
+        if (updateError) {
+          showNotice(updateError.message);
+        } else {
+          showNotice("Admission status update ho gaya.");
+        }
+      };
+
+      cell.append(select, button);
+    });
+
+    status.textContent = "Applications: " + (data || []).length;
+  }
+
+  // ==========================================
+  // 23. SESSION RESTORE
+  // ==========================================
+
+  db.auth.onAuthStateChange(event => {
+    if (event === "SIGNED_OUT" && dashboard) {
+      dashboard.remove();
+      dashboard = null;
+      currentProfile = null;
+    }
+  });
+
+  async function restoreSession() {
+    const { data, error } = await db.auth.getSession();
+
+    if (error || !data?.session) return;
+
+    try {
+      const profile = await getMyProfile();
+      await renderDashboard(profile);
+    } catch (error) {
+      console.warn("Session restore failed:", error.message);
+      await db.auth.signOut();
+    }
+  }
+
+  // Pehle school settings load hongi, phir login session restore hoga.
+  loadPublicSchoolSettings().then(() => {
+    restoreSession();
+  });
+
+  console.log("School website initialized. Student login is disabled.");
+
+})();
