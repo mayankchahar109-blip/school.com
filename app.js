@@ -21,14 +21,15 @@
       "[data-headline]": settings.headline,
       "[data-description]": settings.description,
       "[data-school-address]": settings.address,
-      "[data-school-contact]": settings.contact,
-      "[data-school-principal]": settings.principal
+      "[data-school-principal]": settings.principal,
+      "[data-school-contact]": settings.contact
     };
 
     Object.entries(textMap).forEach(([selector, value]) => {
-      if (value == null) return;
       document.querySelectorAll(selector).forEach(el => {
-        el.textContent = value;
+        if (value !== undefined && value !== null) {
+          el.textContent = value;
+        }
       });
     });
 
@@ -40,148 +41,58 @@
     });
 
     document.title = SCHOOL_NAME;
-    document.documentElement.style.setProperty(
-      "--school-primary-color",
-      settings.primaryColor || "#a94e70"
-    );
+
+    if (settings.primaryColor) {
+      document.documentElement.style.setProperty(
+        "--school-primary",
+        settings.primaryColor
+      );
+    }
   }
 
-  applySchoolSettings();
-
-  // ==========================================
-  // 2. MOBILE MENU
-  // ==========================================
-
+  // Mobile menu
   document.getElementById("menuButton")?.addEventListener("click", () => {
     document.getElementById("mobileNav")?.classList.toggle("open");
   });
 
   // ==========================================
-  // 3. SUPABASE CONNECTION
+  // 2. SUPABASE CONNECTION
   // ==========================================
 
-  const config = window.SUPABASE_CONFIG || {};
+  const config = window.SUPABASE_CONFIG;
 
-  if (!window.supabase || !config.url || !config.anonKey) {
-    console.error("Supabase configuration missing.");
+  if (!window.supabase || !config?.url || !config?.anonKey) {
+    alert("Supabase connection nahi mila. config.js check karein.");
     return;
   }
 
-  const db = window.supabase.createClient(config.url, config.anonKey);
+  const db = window.supabase.createClient(
+    config.url.replace(/\/+$/, ""),
+    config.anonKey,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    }
+  );
+
   window.schoolSupabase = db;
 
-  let currentProfile = null;
-  let dashboard = null;
-  let activeWorkArea = null;
-
   // ==========================================
-  // 4. HELPERS
-  // ==========================================
-
-  const $ = (selector, root = document) => root.querySelector(selector);
-
-  const escapeHTML = value =>
-    String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-
-  function notify(message, type = "info") {
-    let box = document.getElementById("schoolNotification");
-
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "schoolNotification";
-      box.style.cssText = `
-        position:fixed;right:20px;bottom:20px;z-index:999999;
-        max-width:360px;padding:14px 18px;border-radius:12px;
-        color:white;font-size:14px;box-shadow:0 8px 30px #0002;
-      `;
-      document.body.appendChild(box);
-    }
-
-    box.style.background =
-      type === "error" ? "#b42318" :
-      type === "success" ? "#16803c" : "#333";
-
-    box.textContent = message;
-    box.hidden = false;
-
-    clearTimeout(box._timer);
-    box._timer = setTimeout(() => {
-      box.hidden = true;
-    }, 3500);
-  }
-
-  function showError(error) {
-    console.error(error);
-    notify(error?.message || "Kuch galat ho gaya.", "error");
-  }
-
-  function isSuperAdmin() {
-    return currentProfile?.role === "super_admin";
-  }
-
-  function isSchoolAdmin() {
-    return ["super_admin", "principal", "admin"].includes(
-      currentProfile?.role
-    );
-  }
-
-  function makeField(label, name, value = "", type = "text", placeholder = "") {
-    return `
-      <label class="sd-field">
-        <span>${escapeHTML(label)}</span>
-        <input
-          type="${escapeHTML(type)}"
-          name="${escapeHTML(name)}"
-          value="${escapeHTML(value)}"
-          placeholder="${escapeHTML(placeholder)}"
-        >
-      </label>
-    `;
-  }
-
-  function setWork(html) {
-    if (!activeWorkArea) return null;
-    activeWorkArea.innerHTML = html;
-    return activeWorkArea;
-  }
-
-  function setLoading(element, message = "Loading...") {
-    if (element) {
-      element.innerHTML = `<div class="sd-empty">${escapeHTML(message)}</div>`;
-    }
-  }
-
-  // ==========================================
-  // 5. LOAD SCHOOL SETTINGS FROM SUPABASE
+  // 3. LOAD PUBLIC SCHOOL SETTINGS
   // ==========================================
 
   async function loadPublicSchoolSettings() {
     const { data, error } = await db
       .from("school_settings")
-      .select(`
-        school_name,
-        address,
-        principal,
-        contact,
-        academic_session,
-        tagline,
-        eyebrow,
-        headline,
-        description,
-        logo_url,
-        primary_color
-      `)
+      .select("*")
       .eq("id", 1)
       .maybeSingle();
 
     if (error) {
-      console.warn("School settings load failed:", error.message);
+      console.warn("School settings load nahi hui:", error.message);
       applySchoolSettings();
       return;
     }
@@ -193,11 +104,11 @@
         address: data.address || "",
         principal: data.principal || "",
         contact: data.contact || "",
-        academicSession: data.academic_session || "",
-        tagline: data.tagline || settings.tagline,
-        eyebrow: data.eyebrow || settings.eyebrow,
-        headline: data.headline || settings.headline,
-        description: data.description || settings.description,
+        academicSession: data.academic_session || "2026-2027",
+        tagline: data.tagline || "",
+        eyebrow: data.eyebrow || "",
+        headline: data.headline || "",
+        description: data.description || "",
         logoUrl: data.logo_url || "",
         primaryColor: data.primary_color || "#a94e70"
       };
@@ -207,587 +118,887 @@
   }
 
   // ==========================================
-  // 6. LOGIN DESIGN
+  // 4. COMMON VARIABLES
+  // ==========================================
+
+  const classOptions = [
+    "Nursery", "LKG", "UKG",
+    "1", "2", "3", "4", "5",
+    "6", "7", "8", "9", "10"
+  ];
+
+  let currentProfile = null;
+  let dashboard = null;
+  let studentRows = [];
+  let editingStudentId = null;
+
+  function roleName(role) {
+    role = normalizeRole(role);
+
+    if (role === "super_admin") return "Super Admin";
+    if (["principal", "admin", "principal_admin"].includes(role)) {
+      return "Principal / Admin";
+    }
+    if (role === "teacher") return "Teacher";
+    if (role === "parent") return "Parent";
+
+    return "User";
+  }
+
+  function normalizeRole(role) {
+    return String(role || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
+  }
+
+  function isSuperAdmin() {
+    return normalizeRole(currentProfile?.role) === "super_admin";
+  }
+
+  function isSchoolAdmin() {
+    return isSuperAdmin() ||
+      ["principal", "admin", "principal_admin"].includes(
+        normalizeRole(currentProfile?.role)
+      );
+  }
+
+  function canManageStudents() {
+    return isSchoolAdmin();
+  }
+
+  function normalizePhone(phone) {
+    const digits = String(phone || "").replace(/\D/g, "");
+
+    if (digits.length === 10) return "+91" + digits;
+
+    if (digits.length === 12 && digits.startsWith("91")) {
+      return "+" + digits;
+    }
+
+    return null;
+  }
+
+  function today() {
+    const d = new Date();
+    const offset = d.getTimezoneOffset();
+
+    return new Date(d.getTime() - offset * 60000)
+      .toISOString().slice(0, 10);
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  function makeField(label, id, type = "text", required = true) {
+    return `
+      <div class="sd-field">
+        <label for="${id}">${escapeHTML(label)}</label>
+        <input id="${id}" type="${type}" ${required ? "required" : ""}>
+      </div>
+    `;
+  }
+
+  function showNotice(message) {
+    const el = document.getElementById("notice");
+
+    if (!el) {
+      alert(message);
+      return;
+    }
+
+    el.textContent = message;
+    el.classList.add("show");
+
+    setTimeout(() => el.classList.remove("show"), 4000);
+  }
+
+  function setWork(html) {
+    const area = dashboard?.querySelector("#sdWorkArea");
+
+    if (area) area.innerHTML = html;
+
+    return area;
+  }
+
+  function statusMessage(id, message, error = false) {
+    const el = dashboard?.querySelector("#" + id);
+
+    if (!el) return;
+
+    el.hidden = false;
+    el.textContent = message;
+    el.style.background = error ? "#ffe9e9" : "#f8edf2";
+  }
+
+  function addTableRow(body, values) {
+    const row = body.insertRow();
+
+    values.forEach(value => {
+      row.insertCell().textContent = value ?? "—";
+    });
+
+    return row;
+  }
+
+  // ==========================================
+  // 5. DASHBOARD CSS
   // ==========================================
 
   const style = document.createElement("style");
 
   style.textContent = `
-    .sd-overlay {
-      position:fixed;inset:0;background:#0008;z-index:99990;
-      display:flex;align-items:center;justify-content:center;
-      padding:16px;overflow:auto;
+    :root {
+      --school-primary: #a94e70;
     }
-    .sd-modal {
-      width:min(440px,100%);background:white;border-radius:20px;
-      padding:26px;box-shadow:0 20px 60px #0003;
-      max-height:92vh;overflow:auto;
+
+    .school-modal-overlay {
+      position:fixed; inset:0; z-index:99999;
+      background:rgba(30,25,35,.68);
+      display:flex; align-items:center; justify-content:center;
+      padding:16px; overflow-y:auto;
     }
-    .sd-modal h2 {margin:0 0 8px;color:#29232a}
-    .sd-modal p {color:#706a70;line-height:1.5}
-    .sd-field {display:block;margin:14px 0}
-    .sd-field span {display:block;font-size:13px;font-weight:700;margin-bottom:7px}
-    .sd-field input,.sd-field select,.sd-field textarea {
-      width:100%;box-sizing:border-box;padding:12px 13px;
-      border:1px solid #ddd;border-radius:10px;font:inherit;
-      background:white;color:#222;
-    }
-    .sd-btn {
-      border:0;border-radius:10px;padding:12px 16px;
-      background:var(--school-primary-color,#a94e70);
-      color:white;font-weight:700;cursor:pointer;
-    }
-    .sd-btn:disabled {opacity:.6;cursor:not-allowed}
-    .sd-btn-light {background:#f5edf1;color:#713b53}
-    .sd-close {
-      float:right;border:0;background:#f5f1f3;border-radius:50%;
-      width:34px;height:34px;cursor:pointer;font-size:20px;
-    }
-    .sd-dashboard {
-      position:fixed;inset:0;background:#f7f5f7;z-index:99980;
-      display:flex;overflow:hidden;color:#29232a;
+
+    .school-modal-box {
+      position:relative; width:100%; max-width:420px;
+      background:#fffaf7; color:#342b35;
+      padding:28px 23px; border-radius:19px;
+      box-shadow:0 15px 50px #0003;
       font-family:Arial,sans-serif;
     }
-    .sd-sidebar {
-      width:255px;background:#fff;border-right:1px solid #eee;
-      padding:22px 14px;overflow:auto;flex-shrink:0;
+
+    .school-modal-box h2 { text-align:center; margin:0 0 8px; }
+    .school-modal-box p { text-align:center; color:#716674; }
+
+    .school-modal-box label {
+      display:block; margin:15px 0 7px; font-weight:bold;
     }
-    .sd-brand {font-size:19px;font-weight:800;margin:0 8px 22px}
-    .sd-user {padding:12px;background:#f8f1f5;border-radius:12px;margin-bottom:18px}
-    .sd-user strong {display:block}
-    .sd-user small {color:#777}
-    .sd-menu {
-      display:block;width:100%;text-align:left;padding:12px;
-      border:0;background:transparent;border-radius:9px;
-      margin:3px 0;cursor:pointer;color:#504850;font-size:14px;
+
+    .school-modal-box input,
+    .school-modal-box select {
+      width:100%; box-sizing:border-box; padding:13px;
+      border:1px solid #ddc9d1; border-radius:9px;
+      font-size:16px; background:white;
     }
-    .sd-menu:hover,.sd-menu.active {
-      background:#f7eaf0;color:var(--school-primary-color,#9d5275);
-      font-weight:700;
+
+    .school-modal-box button.primary {
+      width:100%; padding:14px; margin-top:20px;
+      border:0; border-radius:10px;
+      background:var(--school-primary);
+      color:white; font-size:16px; font-weight:bold; cursor:pointer;
     }
-    .sd-main {flex:1;min-width:0;display:flex;flex-direction:column}
-    .sd-topbar {
-      background:white;padding:16px 22px;border-bottom:1px solid #eee;
-      display:flex;justify-content:space-between;align-items:center;gap:12px;
+
+    .school-close {
+      position:absolute; right:14px; top:8px;
+      border:0; background:none; font-size:28px; cursor:pointer;
     }
-    .sd-topbar h2 {font-size:18px;margin:0}
-    .sd-content {padding:22px;overflow:auto;flex:1}
-    .sd-card {
-      background:white;border:1px solid #eee;border-radius:15px;
-      padding:18px;margin-bottom:16px;
+
+    .school-message {
+      min-height:20px; font-size:13px;
+      overflow-wrap:anywhere; text-align:center;
     }
+
+    #schoolLoginModal[hidden] { display:none; }
+
+    #schoolDashboard {
+      position:fixed; inset:0; z-index:100000;
+      background:#f6f2f5; color:#342b35;
+      font-family:Arial,sans-serif; overflow-y:auto;
+    }
+
+    .sd-top {
+      background:white; padding:15px 22px;
+      display:flex; justify-content:space-between;
+      align-items:center; gap:12px; flex-wrap:wrap;
+      box-shadow:0 2px 12px #0000000d;
+    }
+
+    .sd-brand {
+      font-size:20px; font-weight:bold;
+      color:var(--school-primary);
+    }
+
+    .sd-content { max-width:1200px; margin:auto; padding:25px 18px; }
+    .sd-content h1 { font-size:26px; }
+    .sd-muted { color:#766b75; }
+
     .sd-grid {
-      display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
-      gap:14px;margin-bottom:18px;
+      display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:14px; margin:22px 0;
     }
-    .sd-stat {
-      background:white;border:1px solid #eee;border-radius:14px;padding:18px;
+
+    .sd-card {
+      background:white; border-radius:13px; padding:18px;
+      box-shadow:0 3px 14px #00000008; min-width:0;
+      margin-bottom:16px;
     }
-    .sd-stat strong {display:block;font-size:27px;margin-top:8px}
-    .sd-stat span {color:#777;font-size:13px}
-    .sd-table-wrap {overflow:auto}
-    .sd-table {width:100%;border-collapse:collapse;min-width:600px}
-    .sd-table th,.sd-table td {
-      text-align:left;padding:11px;border-bottom:1px solid #eee;font-size:13px;
+
+    .sd-card strong {
+      display:block; color:var(--school-primary);
+      font-size:24px; margin-top:8px;
     }
-    .sd-table th {background:#faf7f9}
-    .sd-empty {padding:25px;text-align:center;color:#777}
-    .sd-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-    .sd-danger {background:#b42318}
-    .sd-mobile-menu {display:none}
-    @media(max-width:760px) {
-      .sd-sidebar {width:210px}
-      .sd-content {padding:14px}
+
+    .sd-actions {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:13px; margin:18px 0;
     }
-    @media(max-width:560px) {
-      .sd-dashboard {display:block;overflow:auto}
-      .sd-sidebar {width:auto;display:none;border:0;padding:12px}
-      .sd-sidebar.sd-sidebar-open {display:block}
-      .sd-main {min-height:100vh}
-      .sd-topbar {padding:13px}
-      .sd-mobile-menu {display:inline-block}
-      .sd-content {overflow:visible}
-      .sd-modal {padding:20px}
+
+    .sd-actions button, .sd-btn {
+      border:0; border-radius:9px; padding:13px 15px;
+      background:var(--school-primary);
+      color:white; font-weight:bold; cursor:pointer;
+    }
+
+    .sd-actions button { text-align:left; min-height:72px; }
+
+    .sd-actions small {
+      display:block; font-weight:normal;
+      margin-top:6px; opacity:.85;
+    }
+
+    .sd-form-grid {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;
+    }
+
+    .sd-field label {
+      display:block; margin-bottom:6px;
+      font-weight:bold; font-size:14px;
+    }
+
+    .sd-field input, .sd-field select, .sd-field textarea {
+      width:100%; box-sizing:border-box; padding:12px;
+      border:1px solid #dfd0d8; border-radius:8px;
+      font-size:15px; background:white;
+    }
+
+    .sd-field textarea { min-height:90px; resize:vertical; }
+    .sd-full { grid-column:1/-1; }
+    .sd-table-wrap { overflow-x:auto; }
+    .sd-table { width:100%; border-collapse:collapse; min-width:650px; }
+
+    .sd-table th, .sd-table td {
+      text-align:left; padding:11px;
+      border-bottom:1px solid #eee5ea; font-size:14px;
+    }
+
+    .sd-table th { background:#fbf5f8; color:#70455b; }
+
+    .sd-status {
+      padding:12px; background:#f8edf2;
+      border-radius:8px; margin:12px 0; overflow-wrap:anywhere;
+    }
+
+    .sd-btn.secondary { background:#776b75; }
+    .sd-btn.danger { background:#b33c4b; }
+    .sd-btn.small { padding:8px 10px; font-size:12px; margin:2px; }
+
+    @media(max-width:800px) {
+      .sd-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .sd-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+
+    @media(max-width:480px) {
+      .sd-content { padding:17px 12px; }
+      .sd-actions { grid-template-columns:1fr; }
+      .sd-form-grid { grid-template-columns:1fr; }
+      .sd-full { grid-column:auto; }
+      .sd-top { padding:13px; }
     }
   `;
 
   document.head.appendChild(style);
 
   // ==========================================
-  // 7. LOGIN MODAL
+  // 6. LOGIN MODAL
   // ==========================================
 
-  function closeLogin() {
-    document.getElementById("schoolLoginOverlay")?.remove();
-  }
+  const modal = document.createElement("div");
+  modal.id = "schoolLoginModal";
 
-  function openLogin(role) {
-    const titles = {
-      parents: "Parent Login",
-      teacher: "Teacher Login",
-      admin: "Admin Login",
-      super_admin: "Super Admin Login"
-    };
+  modal.innerHTML = `
+    <div class="school-modal-overlay">
+      <div class="school-modal-box">
+        <button type="button" class="school-close" id="loginClose">×</button>
 
-    const isSA = role === "super_admin";
-    const isParent = role === "parents";
+        <h2 id="loginTitle">Login</h2>
+        <p id="loginDescription">Enter your login details.</p>
 
-    const overlay = document.createElement("div");
-    overlay.className = "sd-overlay";
-    overlay.id = "schoolLoginOverlay";
+        <form id="schoolLoginForm">
+          <div id="loginRoleWrap" style="display:none">
+            <label for="loginRole">Login Type</label>
+            <select id="loginRole">
+              <option value="super_admin">Super Admin</option>
+              <option value="principal">Principal / Admin</option>
+            </select>
+          </div>
 
-    overlay.innerHTML = `
-      <div class="sd-modal">
-        <button class="sd-close" type="button" id="sdLoginClose">×</button>
-        <h2>${escapeHTML(titles[role] || "Login")}</h2>
-        <p>${isSA ? "Email aur password se login karein." :
-          isParent ? "Mobile number aur PIN se login karein." :
-          "Mobile number aur password se login karein."}</p>
+          <label id="identityLabel" for="loginIdentity">Mobile Number</label>
+          <input id="loginIdentity" required autocomplete="username">
 
-        <form id="sdLoginForm">
-          ${isSA
-            ? makeField("Email Address", "email", "", "email", "Email")
-            : makeField("Mobile Number", "phone", "", "tel", "10 digit mobile number")}
+          <label id="passwordLabel" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required
+            autocomplete="current-password">
 
-          ${makeField(
-            isParent ? "PIN" : "Password",
-            "password",
-            "",
-            "password",
-            isParent ? "Apna PIN daalein" : "Password"
-          )}
-
-          <button class="sd-btn" type="submit" style="width:100%;margin-top:12px">
-            Login
-          </button>
+          <button class="primary" id="loginSubmit" type="submit">Login Now</button>
+          <div class="school-message" id="loginMessage"></div>
         </form>
       </div>
-    `;
+    </div>
+  `;
 
-    document.body.appendChild(overlay);
+  document.body.appendChild(modal);
+  modal.hidden = true;
 
-    $("#sdLoginClose", overlay).addEventListener("click", closeLogin);
+  const loginForm = modal.querySelector("#schoolLoginForm");
+  const loginTitle = modal.querySelector("#loginTitle");
+  const loginDescription = modal.querySelector("#loginDescription");
+  const loginRoleWrap = modal.querySelector("#loginRoleWrap");
+  const loginRole = modal.querySelector("#loginRole");
+  const identityInput = modal.querySelector("#loginIdentity");
+  const passwordInput = modal.querySelector("#loginPassword");
+  const identityLabel = modal.querySelector("#identityLabel");
+  const loginMessage = modal.querySelector("#loginMessage");
+  const loginSubmit = modal.querySelector("#loginSubmit");
 
-    overlay.addEventListener("click", event => {
-      if (event.target === overlay) closeLogin();
-    });
+  let loginMode = "admin";
 
-    $("#sdLoginForm", overlay).addEventListener("submit", async event => {
+  function configureLogin(mode) {
+    loginMode = mode;
+    loginMessage.textContent = "";
+    loginForm.reset();
+
+    loginRoleWrap.style.display = mode === "admin" ? "block" : "none";
+
+    if (mode === "admin") {
+      loginTitle.textContent = "Admin Login";
+      loginDescription.textContent = "Super Admin ya Principal/Admin login karein.";
+      identityLabel.textContent = "Email / Mobile Number";
+      identityInput.placeholder = "Enter email or mobile";
+    }
+
+    if (mode === "teacher") {
+      loginTitle.textContent = "Teacher Login";
+      loginDescription.textContent = "Mobile number aur password dalein.";
+      identityLabel.textContent = "Mobile Number";
+      identityInput.placeholder = "Enter mobile number";
+    }
+
+    if (mode === "parent") {
+      loginTitle.textContent = "Parent Login";
+      loginDescription.textContent = "Mobile number aur PIN dalein.";
+      identityLabel.textContent = "Mobile Number";
+      identityInput.placeholder = "Enter mobile number";
+    }
+
+    modal.hidden = false;
+    identityInput.focus();
+  }
+
+  function closeLogin() {
+    modal.hidden = true;
+    loginForm.reset();
+    loginMessage.textContent = "";
+  }
+
+  modal.querySelector("#loginClose").addEventListener("click", closeLogin);
+
+  modal.querySelector(".school-modal-overlay").addEventListener("click", e => {
+    if (e.target === e.currentTarget) closeLogin();
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !modal.hidden) closeLogin();
+  });
+
+  // ==========================================
+  // 7. LOGIN BUTTONS
+  // ==========================================
+
+  document.querySelectorAll(".login-card").forEach(card => {
+    const type = card.dataset.login;
+
+    if (!["admin", "teacher", "parents"].includes(type)) {
+      card.remove();
+      return;
+    }
+
+    card.addEventListener("click", event => {
       event.preventDefault();
 
-      const form = new FormData(event.currentTarget);
-      const identifier = String(form.get(isSA ? "email" : "phone") || "").trim();
-      const password = String(form.get("password") || "");
-
-      const button = $("button[type='submit']", event.currentTarget);
-      button.disabled = true;
-      button.textContent = "Please wait...";
-
-      try {
-        if (isSA) {
-          const { error } = await db.auth.signInWithPassword({
-            email: identifier,
-            password
-          });
-
-          if (error) throw error;
-        } else {
-          const phone = normalizePhone(identifier);
-
-          const { data, error } = await db.functions.invoke("mobile-login", {
-            body: {
-              phone,
-              password
-            }
-          });
-
-          if (error) throw error;
-          if (!data?.access_token || !data?.refresh_token) {
-            throw new Error(data?.error || "Login failed.");
-          }
-
-          const { error: sessionError } = await db.auth.setSession({
-            access_token: data.access_token,
-            refresh_token: data.refresh_token
-          });
-
-          if (sessionError) throw sessionError;
-        }
-
-        closeLogin();
-
-        const profile = await getMyProfile();
-
-        const allowedRoles = isSA
-          ? ["super_admin"]
-          : isParent
-            ? ["parent"]
-            : role === "teacher"
-              ? ["teacher"]
-              : ["principal", "admin"];
-
-        if (!allowedRoles.includes(profile.role)) {
-          await db.auth.signOut();
-          throw new Error("Is account ko is login mein access nahi hai.");
-        }
-
-        currentProfile = profile;
-        await renderDashboard(profile);
-        notify("Login successful.", "success");
-
-      } catch (error) {
-        showError(error);
-        button.disabled = false;
-        button.textContent = "Login";
-      }
-    });
-  }
-
-  function normalizePhone(phone) {
-    let value = String(phone || "").replace(/\D/g, "");
-
-    if (value.startsWith("91") && value.length === 12) {
-      value = value.slice(2);
-    }
-
-    if (value.length !== 10) {
-      throw new Error("Sahi 10 digit mobile number daalein.");
-    }
-
-    return "+91" + value;
-  }
-
-  // ==========================================
-  // 8. CONNECT HOMEPAGE LOGIN BUTTONS
-  // ==========================================
-
-  document.querySelectorAll("[data-login]").forEach(button => {
-    button.addEventListener("click", () => {
-      const role = button.getAttribute("data-login");
-      if (["parents", "teacher", "admin"].includes(role)) {
-        openLogin(role);
-      }
+      if (type === "admin") configureLogin("admin");
+      if (type === "teacher") configureLogin("teacher");
+      if (type === "parents") configureLogin("parent");
     });
   });
 
-  // Super Admin login trigger, if present in HTML
-  document.querySelectorAll("[data-login='super_admin']").forEach(button => {
-    button.addEventListener("click", () => openLogin("super_admin"));
-  });
-
   // ==========================================
-  // 9. PROFILE
+  // 8. AUTH FUNCTIONS
   // ==========================================
 
   async function getMyProfile() {
     const { data: authData, error: authError } = await db.auth.getUser();
 
-    if (authError) throw authError;
-    if (!authData?.user) throw new Error("User session nahi mili.");
+    if (authError || !authData?.user) {
+      throw new Error("Login session verify nahi hua.");
+    }
 
-    const { data, error } = await db
+    const { data: profile, error } = await db
       .from("profiles")
-      .select("*")
+      .select("id, full_name, role, phone")
       .eq("id", authData.user.id)
-      .single();
+      .maybeSingle();
 
-    if (error) throw error;
-    if (!data) throw new Error("Profile nahi mila.");
+    if (error) throw new Error(error.message);
+    if (!profile) throw new Error("User profile nahi mili.");
 
-    return data;
+    return profile;
   }
+
+  async function mobileLogin(phone, password) {
+    const cleanPhone = normalizePhone(phone);
+
+    if (!cleanPhone) {
+      throw new Error("Sahi 10-digit mobile number dalein.");
+    }
+
+    const { data, error } = await db.functions.invoke("mobile-login", {
+      body: { phone: cleanPhone, password }
+    });
+
+    if (error || !data?.access_token || !data?.refresh_token) {
+      throw new Error(data?.error || error?.message || "Login failed.");
+    }
+
+    const { error: sessionError } = await db.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token
+    });
+
+    if (sessionError) throw new Error(sessionError.message);
+
+    return getMyProfile();
+  }
+
+  // ==========================================
+  // 9. LOGIN SUBMIT
+  // ==========================================
+
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const identity = identityInput.value.trim();
+    const password = passwordInput.value;
+
+    loginSubmit.disabled = true;
+    loginSubmit.textContent = "Please wait...";
+    loginMessage.textContent = "Login check ho raha hai...";
+
+    try {
+      let profile;
+
+      if (
+        loginMode === "admin" &&
+        loginRole.value === "super_admin"
+      ) {
+        const { error } = await db.auth.signInWithPassword({
+          email: identity,
+          password
+        });
+
+        if (error) throw new Error(error.message);
+
+        profile = await getMyProfile();
+
+        if (normalizeRole(profile.role) !== "super_admin") {
+          throw new Error("Ye Super Admin account nahi hai.");
+        }
+
+      } else {
+        profile = await mobileLogin(identity, password);
+
+        const role = normalizeRole(profile.role);
+
+        if (loginMode === "teacher" && role !== "teacher") {
+          throw new Error("Ye Teacher account nahi hai.");
+        }
+
+        if (loginMode === "parent" && role !== "parent") {
+          throw new Error("Ye Parent account nahi hai.");
+        }
+
+        if (
+          loginMode === "admin" &&
+          !["principal", "admin", "principal_admin"].includes(role)
+        ) {
+          throw new Error("Ye Principal/Admin account nahi hai.");
+        }
+      }
+
+      closeLogin();
+      await renderDashboard(profile);
+
+    } catch (error) {
+      console.error(error);
+      loginMessage.textContent = error.message || "Login failed.";
+      await db.auth.signOut();
+
+    } finally {
+      loginSubmit.disabled = false;
+      loginSubmit.textContent = "Login Now";
+    }
+  });
 
   // ==========================================
   // 10. DASHBOARD
   // ==========================================
 
+  async function getCount(table, column, value) {
+    let query = db.from(table).select("*", {
+      count: "exact",
+      head: true
+    });
+
+    if (column && value) query = query.eq(column, value);
+
+    const { count, error } = await query;
+
+    if (error) {
+      console.warn(table, error.message);
+      return "—";
+    }
+
+    return count ?? 0;
+  }
+
   async function renderDashboard(profile) {
     currentProfile = profile;
     dashboard?.remove();
 
+    const role = normalizeRole(profile.role);
+
+    const isSA = role === "super_admin";
+    const isAdmin = ["principal", "admin", "principal_admin"].includes(role);
+    const isTeacher = role === "teacher";
+    const isParent = role === "parent";
+
+    if (!isSA && !isAdmin && !isTeacher && !isParent) {
+      await db.auth.signOut();
+      throw new Error("Is account ka role allowed nahi hai.");
+    }
+
     dashboard = document.createElement("div");
-    dashboard.className = "sd-dashboard";
+    dashboard.id = "schoolDashboard";
 
     dashboard.innerHTML = `
-      <aside class="sd-sidebar" id="sdSidebar">
-        <div class="sd-brand">${escapeHTML(SCHOOL_NAME)}</div>
+      <header class="sd-top">
+        <div class="sd-brand" id="sdSchoolName"></div>
+        <button class="sd-btn" id="sdLogout">Logout</button>
+      </header>
 
-        <div class="sd-user">
-          <strong>${escapeHTML(profile.full_name || "User")}</strong>
-          <small>${escapeHTML(profile.role || "")}</small>
-        </div>
+      <main class="sd-content">
+        <h1>${roleName(role)} Dashboard</h1>
+        <p class="sd-muted" id="sdWelcome"></p>
 
-        <div id="sdMenu"></div>
+        <section id="sdStats" class="sd-grid"></section>
+        <section id="sdMenu" class="sd-actions"></section>
+        <section id="sdWorkArea"></section>
 
-        <button class="sd-menu" id="sdLogout">Logout</button>
-      </aside>
-
-      <main class="sd-main">
-        <header class="sd-topbar">
-          <div style="display:flex;align-items:center;gap:12px">
-            <button class="sd-btn sd-mobile-menu" id="sdMobileMenu">☰</button>
-            <h2 id="sdPageTitle">Dashboard</h2>
-          </div>
-          <span>${escapeHTML(profile.full_name || "")}</span>
-        </header>
-
-        <section class="sd-content">
-          <div id="sdWorkArea"></div>
-        </section>
+        <p class="sd-muted" style="text-align:center;margin-top:35px">
+          School Management System
+        </p>
       </main>
     `;
 
     document.body.appendChild(dashboard);
 
-    activeWorkArea = $("#sdWorkArea", dashboard);
+    dashboard.querySelector("#sdSchoolName").textContent = SCHOOL_NAME;
+    dashboard.querySelector("#sdWelcome").textContent =
+      "Welcome, " + (profile.full_name || roleName(role));
 
-    $("#sdMobileMenu", dashboard).addEventListener("click", () => {
-      $("#sdSidebar", dashboard).classList.toggle("sd-sidebar-open");
-    });
+    const stats = dashboard.querySelector("#sdStats");
+    const menu = dashboard.querySelector("#sdMenu");
 
-    $("#sdLogout", dashboard).addEventListener("click", async () => {
-      await db.auth.signOut();
+    function addStat(label, value) {
+      const card = document.createElement("div");
+      card.className = "sd-card";
+
+      const name = document.createElement("span");
+      name.textContent = label;
+
+      const number = document.createElement("strong");
+      number.textContent = value;
+
+      card.append(name, number);
+      stats.appendChild(card);
+    }
+
+    function addMenu(label, description, callback) {
+      const button = document.createElement("button");
+
+      button.innerHTML =
+        `${escapeHTML(label)}<small>${escapeHTML(description)}</small>`;
+
+      button.addEventListener("click", callback);
+      menu.appendChild(button);
+    }
+
+    if (isSA) {
+      const [students, teachers, parents, pending] = await Promise.all([
+        getCount("students"),
+        getCount("profiles", "role", "teacher"),
+        getCount("profiles", "role", "parent"),
+        getCount("admissions", "status", "pending")
+      ]);
+
+      addStat("Total Students", String(students));
+      addStat("Total Teachers", String(teachers));
+      addStat("Total Parents", String(parents));
+      addStat("Pending Admissions", String(pending));
+
+      addMenu("Create User Account", "Teacher, Parent, Principal/Admin", showCreateAccount);
+      addMenu("Website Customization", "School name, logo, colour aur homepage badlein", showWebsiteCustomization);
+      addMenu("Students", "Add, edit and manage students", showStudents);
+      addMenu("Attendance", "Mark and view attendance", showAttendance);
+      addMenu("Fees", "Fee records and payments", showFees);
+      addMenu("Results", "Enter and view marks", showResults);
+      addMenu("Notices", "Publish school notices", showNotices);
+      addMenu("Teacher Assignment", "Assign classes to teachers", showTeacherAssignments);
+      addMenu("Parent Linking", "Link parent with student", showParentLinking);
+      addMenu("Admissions", "View admission applications", showAdmissions);
+
+    } else if (isAdmin) {
+      addStat("Total Students", String(await getCount("students")));
+      addStat("Your Role", "Principal / Admin");
+
+      addMenu("Students", "Add, edit and manage students", showStudents);
+      addMenu("Attendance", "Mark and view attendance", showAttendance);
+      addMenu("Fees", "Fee records and payments", showFees);
+      addMenu("Results", "Enter and view marks", showResults);
+      addMenu("Notices", "Publish school notices", showNotices);
+      addMenu("Teacher Assignment", "Assign classes to teachers", showTeacherAssignments);
+      addMenu("Parent Linking", "Link parent with student", showParentLinking);
+      addMenu("Admissions", "View admission applications", showAdmissions);
+
+    } else if (isTeacher) {
+      addStat("Your Role", "Teacher");
+
+      addMenu("My Students", "View assigned class students", showTeacherStudents);
+      addMenu("Attendance", "Mark attendance", showAttendance);
+      addMenu("Results", "Enter student marks", showResults);
+      addMenu("Notices", "View school notices", showNotices);
+
+    } else if (isParent) {
+      addStat("Your Role", "Parent");
+
+      addMenu("My Children", "View linked student details", showParentChildren);
+      addMenu("Fees", "View children's fee records", showFees);
+      addMenu("Results", "View children's results", showResults);
+      addMenu("Notices", "View school notices", showNotices);
+    }
+
+    dashboard.querySelector("#sdLogout").addEventListener("click", async () => {
+      const { error } = await db.auth.signOut();
+
+      if (error) {
+        showNotice(error.message);
+        return;
+      }
+
       dashboard?.remove();
       dashboard = null;
       currentProfile = null;
-      activeWorkArea = null;
-      notify("Logout ho gaya.", "success");
+      showNotice("Logout successful.");
     });
-
-    buildDashboardMenu(profile);
-    await showHomeDashboard();
   }
 
   // ==========================================
-  // 11. DASHBOARD MENU
+  // 11. WEBSITE CUSTOMIZATION
   // ==========================================
 
-  function addMenu(label, description, callback) {
-    const menu = $("#sdMenu", dashboard);
-    const button = document.createElement("button");
-
-    button.className = "sd-menu";
-    button.textContent = label;
-    button.title = description || "";
-
-    button.addEventListener("click", () => {
-      $("#sdPageTitle", dashboard).textContent = label;
-
-      dashboard.querySelectorAll(".sd-menu").forEach(item => {
-        item.classList.remove("active");
-      });
-
-      button.classList.add("active");
-      $("#sdSidebar", dashboard).classList.remove("sd-sidebar-open");
-
-      callback();
-    });
-
-    menu.appendChild(button);
-  }
-
-  function buildDashboardMenu(profile) {
-    const menu = $("#sdMenu", dashboard);
-    menu.innerHTML = "";
-
-    addMenu("Dashboard", "Overview", showHomeDashboard);
-
-    if (isSuperAdmin()) {
-      addMenu(
-        "Website Customization",
-        "School name, logo, colour aur homepage badlein",
-        showWebsiteCustomization
-      );
-    }
-
-    if (isSchoolAdmin()) {
-      addMenu("Students", "Student records", showStudents);
-      addMenu("Admissions", "Admission applications", showAdmissions);
-      addMenu("Teachers", "Teacher accounts", showTeachers);
-      addMenu("Parents", "Parent accounts", showParents);
-      addMenu("Attendance", "Attendance records", showAttendance);
-      addMenu("Fees", "Fee records", showFees);
-      addMenu("Results", "Student results", showResults);
-      addMenu("Notices", "School notices", showNotices);
-      addMenu("Teacher Assignments", "Assign classes to teachers", showAssignments);
-      addMenu("Parent Linking", "Link parents to students", showParentLinking);
-      addMenu("Audit Logs", "Important activity records", showAuditLogs);
-    } else if (profile.role === "teacher") {
-      addMenu("My Students", "Assigned students", showTeacherStudents);
-      addMenu("Attendance", "Mark attendance", showAttendance);
-      addMenu("Results", "Student results", showResults);
-      addMenu("Notices", "School notices", showNotices);
-    } else if (profile.role === "parent") {
-      addMenu("My Children", "Linked children", showMyChildren);
-      addMenu("Fees", "Fee records", showFees);
-      addMenu("Results", "Student results", showResults);
-      addMenu("Notices", "School notices", showNotices);
-    }
-  }
-
-  // ==========================================
-  // 12. HOME DASHBOARD
-  // ==========================================
-
-  async function showHomeDashboard() {
-    setLoading(activeWorkArea, "Dashboard load ho raha hai...");
-
-    if (!isSchoolAdmin()) {
-      activeWorkArea.innerHTML = `
-        <div class="sd-card">
-          <h2>Welcome, ${escapeHTML(currentProfile.full_name)}</h2>
-          <p>School portal mein aapka swagat hai.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const [students, teachers, admissions] = await Promise.all([
-      db.from("students").select("id", { count: "exact", head: true }),
-      db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "teacher"),
-      db.from("admissions").select("id", { count: "exact", head: true }).eq("status", "pending")
-    ]);
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Welcome, ${escapeHTML(currentProfile.full_name)}</h2>
-        <p>${escapeHTML(SCHOOL_NAME)} management dashboard</p>
-      </div>
-
-      <div class="sd-grid">
-        <div class="sd-stat"><span>Total Students</span><strong>${students.count ?? "—"}</strong></div>
-        <div class="sd-stat"><span>Total Teachers</span><strong>${teachers.count ?? "—"}</strong></div>
-        <div class="sd-stat"><span>Pending Admissions</span><strong>${admissions.count ?? "—"}</strong></div>
-      </div>
-    `;
-  }
-
-  // ==========================================
-  // 13. WEBSITE CUSTOMIZATION - SUPER ADMIN
-  // ==========================================
-
-  function showWebsiteCustomization() {
+  async function showWebsiteCustomization() {
     if (!isSuperAdmin()) {
-      notify("Sirf Super Admin website customize kar sakta hai.", "error");
+      showNotice("Sirf Super Admin website customize kar sakta hai.");
       return;
     }
 
-    activeWorkArea.innerHTML = `
+    await loadPublicSchoolSettings();
+
+    const area = setWork(`
       <div class="sd-card">
         <h2>Website Customization</h2>
-        <p>Yahan se school ki website ki details badal sakte hain.</p>
+        <p class="sd-muted">
+          Yahan se school ki public website ka naam, logo aur homepage details badal sakte hain.
+        </p>
 
-        <form id="sdCustomizationForm">
-          ${makeField("School Name", "school_name", settings.name || "")}
-          ${makeField("School Address", "address", settings.address || "")}
-          ${makeField("Principal Name", "principal", settings.principal || "")}
-          ${makeField("Contact Number", "contact", settings.contact || "", "tel")}
-          ${makeField("Academic Session", "academic_session", settings.academicSession || "")}
-          ${makeField("Logo Image URL", "logo_url", settings.logoUrl || "", "url")}
-          ${makeField("Website Tagline", "tagline", settings.tagline || "")}
-          ${makeField("Homepage Eyebrow", "eyebrow", settings.eyebrow || "")}
-          ${makeField("Homepage Headline", "headline", settings.headline || "")}
+        <form id="schoolSettingsForm">
+          <div class="sd-form-grid">
 
-          <label class="sd-field">
-            <span>Homepage Description</span>
-            <textarea name="description" rows="4">${escapeHTML(settings.description || "")}</textarea>
-          </label>
+            ${makeField("School Name", "customSchoolName")}
 
-          <label class="sd-field">
-            <span>Primary Website Colour</span>
-            <input
-              type="color"
-              name="primary_color"
-              value="${escapeHTML(settings.primaryColor || "#a94e70")}"
-            >
-          </label>
+            ${makeField("Principal Name", "customPrincipal")}
 
-          <div class="sd-actions">
-            <button class="sd-btn" type="submit">Save Website Settings</button>
+            ${makeField("Contact Number", "customContact", "tel")}
+
+            ${makeField("Academic Session", "customSession")}
+
+            ${makeField("Logo Image URL", "customLogo", "url", false)}
+
+            ${makeField("Tagline", "customTagline", "text", false)}
+
+            ${makeField("Small Heading / Eyebrow", "customEyebrow", "text", false)}
+
+            <div class="sd-field">
+              <label for="customColor">Website Primary Colour</label>
+              <input id="customColor" type="color" value="#a94e70">
+            </div>
+
+            <div class="sd-field sd-full">
+              <label for="customAddress">School Address</label>
+              <textarea id="customAddress" required></textarea>
+            </div>
+
+            <div class="sd-field sd-full">
+              <label for="customHeadline">Homepage Main Heading</label>
+              <textarea id="customHeadline" required></textarea>
+            </div>
+
+            <div class="sd-field sd-full">
+              <label for="customDescription">Homepage Description</label>
+              <textarea id="customDescription" required></textarea>
+            </div>
+
           </div>
-          <p id="sdCustomizationStatus"></p>
+
+          <button class="sd-btn" id="saveSchoolSettings" type="submit">
+            Save Website Settings
+          </button>
+
+          <div class="sd-status" id="schoolSettingsStatus" hidden></div>
         </form>
       </div>
-    `;
+    `);
 
-    $("#sdCustomizationForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
+    area.querySelector("#customSchoolName").value = settings.name || "";
+    area.querySelector("#customPrincipal").value = settings.principal || "";
+    area.querySelector("#customContact").value = settings.contact || "";
+    area.querySelector("#customSession").value =
+      settings.academicSession || "2026-2027";
+    area.querySelector("#customLogo").value = settings.logoUrl || "";
+    area.querySelector("#customTagline").value = settings.tagline || "";
+    area.querySelector("#customEyebrow").value = settings.eyebrow || "";
+    area.querySelector("#customColor").value =
+      settings.primaryColor || "#a94e70";
+    area.querySelector("#customAddress").value = settings.address || "";
+    area.querySelector("#customHeadline").value = settings.headline || "";
+    area.querySelector("#customDescription").value = settings.description || "";
+
+    area.querySelector("#schoolSettingsForm").addEventListener("submit", async e => {
+      e.preventDefault();
 
       if (!isSuperAdmin()) {
-        notify("Permission denied.", "error");
+        statusMessage(
+          "schoolSettingsStatus",
+          "Sirf Super Admin website settings badal sakta hai.",
+          true
+        );
         return;
       }
 
-      const form = event.currentTarget;
-      const values = new FormData(form);
-      const schoolName = String(values.get("school_name") || "").trim();
+      const schoolName = area.querySelector("#customSchoolName").value.trim();
+      const principal = area.querySelector("#customPrincipal").value.trim();
+      const contact = area.querySelector("#customContact").value.trim();
+      const academicSession = area.querySelector("#customSession").value.trim();
+      const logoUrl = area.querySelector("#customLogo").value.trim();
+      const tagline = area.querySelector("#customTagline").value.trim();
+      const eyebrow = area.querySelector("#customEyebrow").value.trim();
+      const primaryColor = area.querySelector("#customColor").value;
+      const address = area.querySelector("#customAddress").value.trim();
+      const headline = area.querySelector("#customHeadline").value.trim();
+      const description = area.querySelector("#customDescription").value.trim();
 
-      if (!schoolName) {
-        notify("School name zaroori hai.", "error");
+      if (
+        !schoolName ||
+        !principal ||
+        !contact ||
+        !academicSession ||
+        !address ||
+        !headline ||
+        !description
+      ) {
+        statusMessage(
+          "schoolSettingsStatus",
+          "Zaroori details poori bhariye.",
+          true
+        );
         return;
       }
 
-      const update = {
-        school_name: schoolName,
-        address: String(values.get("address") || "").trim(),
-        principal: String(values.get("principal") || "").trim(),
-        contact: String(values.get("contact") || "").trim(),
-        academic_session: String(values.get("academic_session") || "").trim(),
-        logo_url: String(values.get("logo_url") || "").trim() || null,
-        tagline: String(values.get("tagline") || "").trim(),
-        eyebrow: String(values.get("eyebrow") || "").trim(),
-        headline: String(values.get("headline") || "").trim(),
-        description: String(values.get("description") || "").trim(),
-        primary_color: String(values.get("primary_color") || "#a94e70")
-      };
+      if (!/^(?:\+91)?[6-9]\d{9}$/.test(contact.replace(/[\s-]/g, ""))) {
+        statusMessage(
+          "schoolSettingsStatus",
+          "Sahi Indian mobile number dalein.",
+          true
+        );
+        return;
+      }
 
-      const button = $("button[type='submit']", form);
-      const status = $("#sdCustomizationStatus", form);
-
+      const button = area.querySelector("#saveSchoolSettings");
       button.disabled = true;
       button.textContent = "Saving...";
 
       try {
+        const updateData = {
+          school_name: schoolName,
+          principal,
+          contact,
+          academic_session: academicSession,
+          logo_url: logoUrl || null,
+          tagline,
+          eyebrow,
+          primary_color: primaryColor,
+          address,
+          headline,
+          description
+        };
+
         const { data, error } = await db
           .from("school_settings")
-          .update(update)
+          .update(updateData)
           .eq("id", 1)
           .select("id")
           .maybeSingle();
 
         if (error) throw error;
+
         if (!data) {
-          throw new Error("Settings save nahi hui. Super Admin permission aur school_settings row check karein.");
+          throw new Error(
+            "Settings save nahi hui. Supabase mein school_settings ki UPDATE policy check karein."
+          );
         }
 
-        settings = {
-          ...settings,
-          name: update.school_name,
-          address: update.address,
-          principal: update.principal,
-          contact: update.contact,
-          academicSession: update.academic_session,
-          logoUrl: update.logo_url || "",
-          tagline: update.tagline,
-          eyebrow: update.eyebrow,
-          headline: update.headline,
-          description: update.description,
-          primaryColor: update.primary_color
-        };
+        await loadPublicSchoolSettings();
 
-        applySchoolSettings();
+        dashboard.querySelector("#sdSchoolName").textContent = SCHOOL_NAME;
 
-        const brand = $(".sd-brand", dashboard);
-        if (brand) brand.textContent = SCHOOL_NAME;
+        statusMessage(
+          "schoolSettingsStatus",
+          "Website settings successfully save ho gayi. Public website refresh karne par naye changes dikhne chahiye."
+        );
 
-        status.textContent = "Website settings successfully save ho gayi.";
-        status.style.color = "green";
-        notify("Website settings save ho gayi.", "success");
+        showNotice("Website settings save ho gayi.");
 
       } catch (error) {
-        status.textContent = error.message || "Settings save nahi hui.";
-        status.style.color = "#b42318";
-        showError(error);
+        console.error(error);
+        statusMessage("schoolSettingsStatus", error.message, true);
+
       } finally {
         button.disabled = false;
         button.textContent = "Save Website Settings";
@@ -796,336 +1007,1139 @@
   }
 
   // ==========================================
-  // 14. CREATE SCHOOL USER ACCOUNTS
+  // 12. CREATE USER ACCOUNTS
   // ==========================================
 
-  async function createSchoolUser({ full_name, phone, password, role }) {
+  function showCreateAccount() {
     if (!isSuperAdmin()) {
-      throw new Error("Sirf Super Admin accounts bana sakta hai.");
-    }
-
-    const { data, error } = await db.functions.invoke("manage-school-user", {
-      body: {
-        full_name,
-        phone,
-        password,
-        role
-      }
-    });
-
-    if (error) throw error;
-    if (!data?.success) {
-      throw new Error(data?.error || "Account create nahi hua.");
-    }
-
-    return data;
-  }
-
-  function showCreateUserForm(role) {
-    if (!isSuperAdmin()) return;
-
-    const labels = {
-      principal: "Principal",
-      admin: "Admin",
-      teacher: "Teacher",
-      parent: "Parent"
-    };
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Create ${escapeHTML(labels[role] || "Account")}</h2>
-        <form id="sdCreateUserForm">
-          ${makeField("Full Name", "full_name")}
-          ${makeField("Mobile Number", "phone", "", "tel")}
-          ${makeField(role === "parent" ? "6 Digit or Longer PIN" : "Password", "password", "", "password")}
-
-          <button class="sd-btn" type="submit">Create Account</button>
-        </form>
-      </div>
-    `;
-
-    $("#sdCreateUserForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      try {
-        await createSchoolUser({
-          full_name: String(form.get("full_name") || "").trim(),
-          phone: normalizePhone(form.get("phone")),
-          password: String(form.get("password") || ""),
-          role
-        });
-
-        notify("Account successfully create ho gaya.", "success");
-        event.currentTarget.reset();
-
-      } catch (error) {
-        showError(error);
-      }
-    });
-  }
-
-  // ==========================================
-  // 15. STUDENTS
-  // ==========================================
-
-  async function showStudents() {
-    if (!isSchoolAdmin()) return;
-
-    setLoading(activeWorkArea, "Students load ho rahe hain...");
-
-    const { data, error } = await db
-      .from("students")
-      .select("*")
-      .order("full_name");
-
-    if (error) {
-      showError(error);
+      showNotice("Sirf Super Admin account bana sakta hai.");
       return;
     }
 
-    activeWorkArea.innerHTML = `
+    const area = setWork(`
       <div class="sd-card">
-        <h2>Students</h2>
+        <h2>Create New Account</h2>
 
-        <form id="sdStudentForm">
-          <div class="sd-grid">
-            <div>${makeField("Student Name", "full_name")}</div>
-            <div>${makeField("Admission Number", "admission_number")}</div>
-            <div>${makeField("Class", "class_name")}</div>
-            <div>${makeField("Section", "section")}</div>
-            <div>${makeField("Academic Session", "academic_session", settings.academicSession || "")}</div>
-            <div>${makeField("Date of Birth", "date_of_birth", "", "date")}</div>
+        <form id="createAccountForm">
+          <div class="sd-form-grid">
+            ${makeField("Full Name", "newFullName")}
+            ${makeField("Mobile Number", "newPhone", "tel")}
+
+            <div class="sd-field">
+              <label>Account Type</label>
+              <select id="newRole">
+                <option value="principal">Principal / Admin</option>
+                <option value="teacher">Teacher</option>
+                <option value="parent">Parent</option>
+              </select>
+            </div>
+
+            ${makeField("Password / PIN", "newPassword", "password")}
           </div>
-          <button class="sd-btn" type="submit">Add Student</button>
+
+          <p class="sd-muted" id="newAccountHint">
+            Password kam se kam 6 characters ka hona chahiye.
+          </p>
+
+          <button class="sd-btn" id="createAccountButton">Create Account</button>
+          <div class="sd-status" id="createAccountStatus" hidden></div>
+        </form>
+      </div>
+    `);
+
+    const roleSelect = area.querySelector("#newRole");
+    const passwordInput = area.querySelector("#newPassword");
+
+    roleSelect.addEventListener("change", () => {
+      passwordInput.value = "";
+
+      area.querySelector("#newAccountHint").textContent =
+        roleSelect.value === "parent"
+          ? "Parent PIN kam se kam 6 digits ka hona chahiye."
+          : "Password kam se kam 6 characters ka hona chahiye.";
+    });
+
+    area.querySelector("#createAccountForm").addEventListener("submit", async e => {
+      e.preventDefault();
+
+      const full_name = area.querySelector("#newFullName").value.trim();
+      const phone = area.querySelector("#newPhone").value.trim();
+      const role = roleSelect.value;
+      const password = passwordInput.value;
+      const button = area.querySelector("#createAccountButton");
+
+      if (!normalizePhone(phone)) {
+        statusMessage("createAccountStatus", "Sahi mobile number dalein.", true);
+        return;
+      }
+
+      if (
+        password.length < 6 ||
+        (role === "parent" && !/^\d{6,}$/.test(password))
+      ) {
+        statusMessage("createAccountStatus", "Password/PIN sahi format mein dalein.", true);
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Creating...";
+
+      try {
+        const { data, error } = await db.functions.invoke("manage-school-user", {
+          body: { full_name, phone, role, password }
+        });
+
+        if (error || !data?.success) {
+          throw new Error(data?.error || error?.message || "Account create nahi hua.");
+        }
+
+        statusMessage("createAccountStatus", "Account successfully create ho gaya.");
+        area.querySelector("#createAccountForm").reset();
+        showNotice("Account successfully created.");
+
+      } catch (error) {
+        statusMessage("createAccountStatus", error.message, true);
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "Create Account";
+      }
+    });
+  }
+
+  // ==========================================
+  // 13. STUDENT MANAGEMENT
+  // ==========================================
+
+  function showStudents() {
+    if (!canManageStudents()) {
+      showNotice("Permission nahi hai.");
+      return;
+    }
+
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>Student Management</h2>
+
+        <form id="studentForm">
+          <div class="sd-form-grid">
+            ${makeField("Admission Number", "studentAdmission")}
+            ${makeField("Student Full Name", "studentName")}
+
+            <div class="sd-field">
+              <label>Class</label>
+              <select id="studentClass" required>
+                <option value="">Select Class</option>
+                ${classOptions.map(c => `<option>${escapeHTML(c)}</option>`).join("")}
+              </select>
+            </div>
+
+            ${makeField("Section", "studentSection")}
+            ${makeField("Academic Session", "studentSession")}
+            ${makeField("Date of Birth", "studentDob", "date", false)}
+          </div>
+
+          <button class="sd-btn" type="submit" id="studentSave">Save Student</button>
+          <button class="sd-btn secondary" type="button" id="studentCancel">Clear</button>
+          <div class="sd-status" id="studentStatus" hidden></div>
         </form>
       </div>
 
       <div class="sd-card">
-        <h2>Student Records (${data?.length || 0})</h2>
+        <h2>Student Records</h2>
+
+        <input id="studentSearch" placeholder="Search student..."
+          style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:8px">
+
+        <div class="sd-status" id="studentListStatus">Loading students...</div>
+
         <div class="sd-table-wrap">
           <table class="sd-table">
             <thead>
               <tr>
-                <th>Name</th><th>Admission No.</th><th>Class</th><th>Section</th><th>Session</th>
+                <th>Admission No.</th>
+                <th>Name</th>
+                <th>Class</th>
+                <th>Section</th>
+                <th>Session</th>
+                <th>Actions</th>
               </tr>
             </thead>
-            <tbody>
-              ${(data || []).map(student => `
-                <tr>
-                  <td>${escapeHTML(student.full_name)}</td>
-                  <td>${escapeHTML(student.admission_number)}</td>
-                  <td>${escapeHTML(student.class_name)}</td>
-                  <td>${escapeHTML(student.section)}</td>
-                  <td>${escapeHTML(student.academic_session)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
+            <tbody id="studentTableBody"></tbody>
           </table>
         </div>
       </div>
-    `;
+    `);
 
-    $("#sdStudentForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
+    editingStudentId = null;
 
-      const form = new FormData(event.currentTarget);
+    area.querySelector("#studentSession").value =
+      settings.academicSession || "2026-2027";
 
-      const student = {
-        full_name: String(form.get("full_name") || "").trim(),
-        admission_number: String(form.get("admission_number") || "").trim(),
-        class_name: String(form.get("class_name") || "").trim(),
-        section: String(form.get("section") || "").trim(),
-        academic_session: String(form.get("academic_session") || "").trim(),
-        date_of_birth: String(form.get("date_of_birth") || "") || null
-      };
+    area.querySelector("#studentCancel").addEventListener("click", () => {
+      area.querySelector("#studentForm").reset();
+      editingStudentId = null;
+      area.querySelector("#studentSession").value =
+        settings.academicSession || "2026-2027";
+      area.querySelector("#studentSave").textContent = "Save Student";
+    });
 
-      if (!student.full_name || !student.admission_number || !student.class_name) {
-        notify("Student name, admission number aur class zaroori hain.", "error");
-        return;
-      }
+    area.querySelector("#studentSearch").addEventListener("input", renderStudents);
+    area.querySelector("#studentForm").addEventListener("submit", saveStudent);
 
-      const { error } = await db.from("students").insert(student);
+    loadStudents();
+  }
 
-      if (error) {
-        showError(error);
-        return;
-      }
+  async function loadStudents() {
+    const status = dashboard?.querySelector("#studentListStatus");
+    if (!status) return;
 
-      notify("Student add ho gaya.", "success");
-      showStudents();
+    status.textContent = "Loading students...";
+
+    const { data, error } = await db.from("students")
+      .select("id, admission_number, full_name, class_name, section, academic_session, date_of_birth")
+      .order("full_name");
+
+    if (error) {
+      status.textContent = "Students load nahi hue: " + error.message;
+      return;
+    }
+
+    studentRows = data || [];
+    status.textContent = "Total students: " + studentRows.length;
+
+    renderStudents();
+  }
+
+  function renderStudents() {
+    const body = dashboard?.querySelector("#studentTableBody");
+    if (!body) return;
+
+    body.replaceChildren();
+
+    const search = dashboard.querySelector("#studentSearch").value
+      .trim().toLowerCase();
+
+    const filtered = studentRows.filter(s =>
+      [s.full_name, s.admission_number, s.class_name]
+        .some(v => String(v || "").toLowerCase().includes(search))
+    );
+
+    if (!filtered.length) {
+      const row = addTableRow(body, ["Koi student record nahi mila."]);
+      row.cells[0].colSpan = 6;
+      return;
+    }
+
+    filtered.forEach(student => {
+      const row = body.insertRow();
+
+      [
+        student.admission_number,
+        student.full_name,
+        student.class_name,
+        student.section,
+        student.academic_session
+      ].forEach(v => row.insertCell().textContent = v || "—");
+
+      const actions = row.insertCell();
+
+      const edit = document.createElement("button");
+      edit.className = "sd-btn small";
+      edit.textContent = "Edit";
+      edit.onclick = () => editStudent(student);
+
+      const del = document.createElement("button");
+      del.className = "sd-btn danger small";
+      del.textContent = "Delete";
+      del.onclick = () => deleteStudent(student);
+
+      actions.append(edit, del);
     });
   }
 
+  async function saveStudent(event) {
+    event.preventDefault();
+
+    const area = dashboard.querySelector("#sdWorkArea");
+    const button = area.querySelector("#studentSave");
+
+    const student = {
+      admission_number: area.querySelector("#studentAdmission").value.trim(),
+      full_name: area.querySelector("#studentName").value.trim(),
+      class_name: area.querySelector("#studentClass").value,
+      section: area.querySelector("#studentSection").value.trim(),
+      academic_session: area.querySelector("#studentSession").value.trim(),
+      date_of_birth: area.querySelector("#studentDob").value || null
+    };
+
+    if (
+      !student.admission_number ||
+      !student.full_name ||
+      !student.class_name ||
+      !student.section ||
+      !student.academic_session
+    ) {
+      statusMessage("studentStatus", "Zaroori details bhariye.", true);
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+      const result = editingStudentId
+        ? await db.from("students").update(student).eq("id", editingStudentId)
+        : await db.from("students").insert(student);
+
+      if (result.error) throw result.error;
+
+      editingStudentId = null;
+      area.querySelector("#studentForm").reset();
+
+      await loadStudents();
+      showNotice("Student record save ho gaya.");
+
+    } catch (error) {
+      statusMessage("studentStatus", error.message, true);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Student";
+    }
+  }
+
+  function editStudent(student) {
+    const area = dashboard.querySelector("#sdWorkArea");
+
+    editingStudentId = student.id;
+
+    area.querySelector("#studentAdmission").value = student.admission_number || "";
+    area.querySelector("#studentName").value = student.full_name || "";
+    area.querySelector("#studentClass").value = student.class_name || "";
+    area.querySelector("#studentSection").value = student.section || "";
+    area.querySelector("#studentSession").value = student.academic_session || "";
+    area.querySelector("#studentDob").value = student.date_of_birth || "";
+
+    area.querySelector("#studentSave").textContent = "Update Student";
+    area.querySelector("#studentForm").scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function deleteStudent(student) {
+    if (!confirm("Kya " + student.full_name + " ka record delete karna hai?")) return;
+
+    const { error } = await db.from("students")
+      .delete()
+      .eq("id", student.id);
+
+    if (error) {
+      showNotice(error.message);
+      return;
+    }
+
+    showNotice("Student delete ho gaya.");
+    await loadStudents();
+  }
+
   // ==========================================
-  // 16. TEACHERS
+  // 14. ATTENDANCE
   // ==========================================
 
-  async function showTeachers() {
-    if (!isSchoolAdmin()) return;
+  async function showAttendance() {
+    const role = normalizeRole(currentProfile.role);
+    const canMark = isSchoolAdmin() || role === "teacher";
 
-    setLoading(activeWorkArea);
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>Attendance Management</h2>
 
-    const { data, error } = await db
-      .from("profiles")
-      .select("id,full_name,phone,role")
+        ${canMark ? `
+          <form id="attendanceFilterForm">
+            <div class="sd-form-grid">
+              <div class="sd-field">
+                <label>Class</label>
+                <select id="attendanceClass" required>
+                  <option value="">Select Class</option>
+                  ${classOptions.map(c => `<option>${escapeHTML(c)}</option>`).join("")}
+                </select>
+              </div>
+              ${makeField("Section", "attendanceSection", "text", false)}
+              ${makeField("Date", "attendanceDate", "date")}
+            </div>
+            <button class="sd-btn">Load Students</button>
+          </form>
+        ` : ""}
+
+        <div class="sd-status" id="attendanceStatus">Select details to continue.</div>
+
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr><th>Student</th><th>Class</th><th>Date</th><th>Status</th></tr>
+            </thead>
+            <tbody id="attendanceBody"></tbody>
+          </table>
+        </div>
+
+        ${canMark ? `<button class="sd-btn" id="saveAttendance" hidden>Save Attendance</button>` : ""}
+      </div>
+    `);
+
+    if (canMark) {
+      area.querySelector("#attendanceDate").value = today();
+
+      area.querySelector("#attendanceFilterForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        await loadAttendanceClass();
+      });
+
+      area.querySelector("#saveAttendance").addEventListener("click", saveAttendance);
+
+    } else {
+      statusMessage(
+        "attendanceStatus",
+        "Attendance dekhne ke liye Parent account mein linked student details zaroori hain."
+      );
+    }
+  }
+
+  async function loadAttendanceClass() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const className = area.querySelector("#attendanceClass").value;
+    const section = area.querySelector("#attendanceSection").value.trim();
+    const date = area.querySelector("#attendanceDate").value;
+
+    if (!className || !date) {
+      statusMessage("attendanceStatus", "Class aur date select karein.", true);
+      return;
+    }
+
+    let query = db.from("students")
+      .select("id, full_name, class_name, section")
+      .eq("class_name", className);
+
+    if (section) query = query.eq("section", section);
+
+    const { data: students, error } = await query.order("full_name");
+
+    if (error) {
+      statusMessage("attendanceStatus", error.message, true);
+      return;
+    }
+
+    const { data: existing, error: attendanceError } = await db
+      .from("attendance")
+      .select("student_id, status")
+      .eq("attendance_date", date);
+
+    if (attendanceError) {
+      statusMessage("attendanceStatus", attendanceError.message, true);
+      return;
+    }
+
+    const body = area.querySelector("#attendanceBody");
+    body.replaceChildren();
+
+    (students || []).forEach(student => {
+      const row = body.insertRow();
+
+      row.insertCell().textContent = student.full_name;
+      row.insertCell().textContent =
+        student.class_name + " - " + (student.section || "");
+
+      row.insertCell().textContent = date;
+
+      const cell = row.insertCell();
+      const select = document.createElement("select");
+      select.dataset.studentId = student.id;
+
+      ["present", "absent", "late", "leave"].forEach(status => {
+        select.add(new Option(status, status));
+      });
+
+      const saved = (existing || []).find(a => a.student_id === student.id);
+      if (saved) select.value = saved.status;
+
+      cell.appendChild(select);
+    });
+
+    statusMessage("attendanceStatus", "Students loaded: " + (students || []).length);
+    area.querySelector("#saveAttendance").hidden = false;
+  }
+
+  async function saveAttendance() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const date = area.querySelector("#attendanceDate").value;
+
+    const selects = [...area.querySelectorAll("#attendanceBody select")];
+
+    if (!selects.length) {
+      showNotice("Pehle students load karein.");
+      return;
+    }
+
+    const records = selects.map(select => ({
+      student_id: select.dataset.studentId,
+      attendance_date: date,
+      status: select.value,
+      marked_by: currentProfile.id
+    }));
+
+    const { error } = await db.from("attendance").upsert(records, {
+      onConflict: "student_id,attendance_date"
+    });
+
+    if (error) {
+      statusMessage("attendanceStatus", error.message, true);
+      return;
+    }
+
+    statusMessage("attendanceStatus", "Attendance save ho gayi.");
+  }
+
+  // ==========================================
+  // 15. FEES
+  // ==========================================
+
+  async function showFees() {
+    const canRecord = isSchoolAdmin();
+
+    const area = setWork(`
+      ${canRecord ? `
+        <div class="sd-card">
+          <h2>Record Fee Payment</h2>
+
+          <form id="feeForm">
+            <div class="sd-form-grid">
+              ${makeField("Student Admission Number", "feeAdmission")}
+              ${makeField("Amount", "feeAmount", "number")}
+              ${makeField("Payment Date", "feeDate", "date")}
+
+              <div class="sd-field">
+                <label>Fee Type</label>
+                <select id="feeType">
+                  <option>Tuition Fee</option>
+                  <option>Admission Fee</option>
+                  <option>Transport Fee</option>
+                  <option>Other</option>
+                </select>
+              </div>
+
+              <div class="sd-field">
+                <label>Payment Mode</label>
+                <select id="feeMode">
+                  <option>Cash</option>
+                  <option>UPI</option>
+                  <option>Bank Transfer</option>
+                  <option>Cheque</option>
+                </select>
+              </div>
+
+              ${makeField("Receipt Number", "feeReceipt", "text", false)}
+
+              <div class="sd-field sd-full">
+                <label>Notes</label>
+                <textarea id="feeNotes"></textarea>
+              </div>
+            </div>
+
+            <button class="sd-btn">Save Payment</button>
+            <div class="sd-status" id="feeStatus" hidden></div>
+          </form>
+        </div>
+      ` : ""}
+
+      <div class="sd-card">
+        <h2>Fee Records</h2>
+        <div class="sd-status" id="feeListStatus">Loading...</div>
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th>Student ID</th><th>Amount</th><th>Date</th>
+                <th>Fee Type</th><th>Mode</th><th>Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="feeBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    if (canRecord) {
+      area.querySelector("#feeDate").value = today();
+
+      area.querySelector("#feeForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        const admission = area.querySelector("#feeAdmission").value.trim();
+        const amount = Number(area.querySelector("#feeAmount").value);
+
+        if (!amount || amount <= 0) {
+          statusMessage("feeStatus", "Valid amount dalein.", true);
+          return;
+        }
+
+        const { data: student, error: studentError } = await db.from("students")
+          .select("id, academic_session")
+          .eq("admission_number", admission)
+          .maybeSingle();
+
+        if (studentError || !student) {
+          statusMessage("feeStatus", studentError?.message || "Student nahi mila.", true);
+          return;
+        }
+
+        const record = {
+          student_id: student.id,
+          amount,
+          payment_date: area.querySelector("#feeDate").value,
+          fee_type: area.querySelector("#feeType").value,
+          payment_mode: area.querySelector("#feeMode").value,
+          receipt_number: area.querySelector("#feeReceipt").value.trim() || null,
+          notes: area.querySelector("#feeNotes").value.trim() || null,
+          description: area.querySelector("#feeNotes").value.trim() || null,
+          academic_session: student.academic_session,
+          recorded_by: currentProfile.id
+        };
+
+        const { error } = await db.from("fee_payments").insert(record);
+
+        if (error) {
+          statusMessage("feeStatus", error.message, true);
+          return;
+        }
+
+        statusMessage("feeStatus", "Payment save ho gaya.");
+        area.querySelector("#feeForm").reset();
+        area.querySelector("#feeDate").value = today();
+
+        await loadFeeRecords();
+      });
+    }
+
+    await loadFeeRecords();
+  }
+
+  async function loadFeeRecords() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const status = area.querySelector("#feeListStatus");
+    const body = area.querySelector("#feeBody");
+
+    const role = normalizeRole(currentProfile.role);
+    let ids = null;
+
+    if (role === "parent") {
+      const { data, error } = await db.from("parent_students")
+        .select("student_id")
+        .eq("parent_id", currentProfile.id);
+
+      if (error) {
+        status.textContent = error.message;
+        return;
+      }
+
+      ids = (data || []).map(x => x.student_id);
+    }
+
+    let query = db.from("fee_payments")
+      .select("student_id, amount, payment_date, fee_type, payment_mode, receipt_number")
+      .order("payment_date", { ascending: false })
+      .limit(200);
+
+    if (ids) query = query.in("student_id", ids);
+
+    const { data, error } = await query;
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    body.replaceChildren();
+
+    (data || []).forEach(fee => {
+      addTableRow(body, [
+        fee.student_id,
+        fee.amount,
+        fee.payment_date,
+        fee.fee_type,
+        fee.payment_mode,
+        fee.receipt_number
+      ]);
+    });
+
+    status.textContent = "Fee records: " + (data || []).length;
+  }
+
+  // ==========================================
+  // 16. RESULTS
+  // ==========================================
+
+  async function showResults() {
+    const canEnter = isSchoolAdmin() ||
+      normalizeRole(currentProfile.role) === "teacher";
+
+    const area = setWork(`
+      ${canEnter ? `
+        <div class="sd-card">
+          <h2>Enter Student Result</h2>
+
+          <form id="resultForm">
+            <div class="sd-form-grid">
+              ${makeField("Student Admission Number", "resultAdmission")}
+              ${makeField("Exam Name", "resultExam")}
+              ${makeField("Subject", "resultSubject")}
+              ${makeField("Marks Obtained", "resultMarks", "number")}
+              ${makeField("Total Marks", "resultTotal", "number")}
+              ${makeField("Academic Session", "resultSession")}
+            </div>
+
+            <button class="sd-btn">Save Result</button>
+            <div class="sd-status" id="resultStatus" hidden></div>
+          </form>
+        </div>
+      ` : ""}
+
+      <div class="sd-card">
+        <h2>Student Results</h2>
+        <div class="sd-status" id="resultListStatus">Loading...</div>
+
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th>Student ID</th><th>Exam</th><th>Subject</th>
+                <th>Marks</th><th>Total</th><th>Session</th>
+              </tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    if (canEnter) {
+      area.querySelector("#resultSession").value =
+        settings.academicSession || "2026-2027";
+
+      area.querySelector("#resultForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        const admission = area.querySelector("#resultAdmission").value.trim();
+        const marks = Number(area.querySelector("#resultMarks").value);
+        const total = Number(area.querySelector("#resultTotal").value);
+
+        if (!Number.isFinite(marks) || !Number.isFinite(total) ||
+            total <= 0 || marks < 0 || marks > total) {
+          statusMessage("resultStatus", "Marks check karein.", true);
+          return;
+        }
+
+        const { data: student, error: studentError } = await db.from("students")
+          .select("id")
+          .eq("admission_number", admission)
+          .maybeSingle();
+
+        if (studentError || !student) {
+          statusMessage("resultStatus", studentError?.message || "Student nahi mila.", true);
+          return;
+        }
+
+        const record = {
+          student_id: student.id,
+          exam_name: area.querySelector("#resultExam").value.trim(),
+          subject: area.querySelector("#resultSubject").value.trim(),
+          marks_obtained: marks,
+          total_marks: total,
+          academic_session: area.querySelector("#resultSession").value.trim(),
+          recorded_by: currentProfile.id
+        };
+
+        const { error } = await db.from("results").insert(record);
+
+        if (error) {
+          statusMessage("resultStatus", error.message, true);
+          return;
+        }
+
+        statusMessage("resultStatus", "Result save ho gaya.");
+        area.querySelector("#resultForm").reset();
+        area.querySelector("#resultSession").value =
+          settings.academicSession || "2026-2027";
+
+        await loadResults();
+      });
+    }
+
+    await loadResults();
+  }
+
+  async function loadResults() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const status = area.querySelector("#resultListStatus");
+    const body = area.querySelector("#resultBody");
+
+    const { data, error } = await db.from("results")
+      .select("student_id, exam_name, subject, marks_obtained, total_marks, academic_session")
+      .limit(300);
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    body.replaceChildren();
+
+    (data || []).forEach(r => {
+      addTableRow(body, [
+        r.student_id,
+        r.exam_name,
+        r.subject,
+        r.marks_obtained,
+        r.total_marks,
+        r.academic_session
+      ]);
+    });
+
+    status.textContent = "Results: " + (data || []).length;
+  }
+
+  // ==========================================
+  // 17. NOTICES
+  // ==========================================
+
+  async function showNotices() {
+    const canPublish = isSchoolAdmin();
+
+    const area = setWork(`
+      ${canPublish ? `
+        <div class="sd-card">
+          <h2>Publish School Notice</h2>
+
+          <form id="noticeForm">
+            <div class="sd-form-grid">
+              ${makeField("Notice Title", "noticeTitle")}
+
+              <div class="sd-field">
+                <label>Audience</label>
+                <select id="noticeAudience">
+                  <option value="all">Everyone</option>
+                  <option value="parents">Parents</option>
+                  <option value="teachers">Teachers</option>
+                </select>
+              </div>
+
+              <div class="sd-field sd-full">
+                <label>Notice Message</label>
+                <textarea id="noticeMessage" required></textarea>
+              </div>
+            </div>
+
+            <button class="sd-btn">Publish Notice</button>
+            <div class="sd-status" id="noticeStatus" hidden></div>
+          </form>
+        </div>
+      ` : ""}
+
+      <div class="sd-card">
+        <h2>School Notices</h2>
+        <div class="sd-status" id="noticeListStatus">Loading...</div>
+        <div id="noticeList"></div>
+      </div>
+    `);
+
+    if (canPublish) {
+      area.querySelector("#noticeForm").addEventListener("submit", async e => {
+        e.preventDefault();
+
+        const record = {
+          title: area.querySelector("#noticeTitle").value.trim(),
+          message: area.querySelector("#noticeMessage").value.trim(),
+          audience: area.querySelector("#noticeAudience").value,
+          created_by: currentProfile.id
+        };
+
+        const { error } = await db.from("notices").insert(record);
+
+        if (error) {
+          statusMessage("noticeStatus", error.message, true);
+          return;
+        }
+
+        statusMessage("noticeStatus", "Notice publish ho gaya.");
+        area.querySelector("#noticeForm").reset();
+
+        await loadNotices();
+      });
+    }
+
+    await loadNotices();
+  }
+
+  async function loadNotices() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const status = area.querySelector("#noticeListStatus");
+    const list = area.querySelector("#noticeList");
+
+    const role = normalizeRole(currentProfile.role);
+
+    const { data, error } = await db.from("notices")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    list.replaceChildren();
+
+    const allowed = (data || []).filter(n =>
+      !n.audience ||
+      n.audience === "all" ||
+      (role === "parent" && n.audience === "parents") ||
+      (role === "teacher" && n.audience === "teachers") ||
+      isSchoolAdmin()
+    );
+
+    allowed.forEach(n => {
+      const card = document.createElement("div");
+      card.className = "sd-card";
+
+      const title = document.createElement("h3");
+      title.textContent = n.title || "School Notice";
+
+      const message = document.createElement("p");
+      message.textContent = n.message || "";
+
+      const date = document.createElement("small");
+      date.textContent = n.created_at
+        ? new Date(n.created_at).toLocaleString("en-IN")
+        : "";
+
+      card.append(title, message, date);
+      list.appendChild(card);
+    });
+
+    status.textContent = "Notices: " + allowed.length;
+  }
+
+  // ==========================================
+  // 18. TEACHER ASSIGNMENTS
+  // ==========================================
+
+  async function showTeacherAssignments() {
+    if (!isSchoolAdmin()) {
+      showNotice("Permission nahi hai.");
+      return;
+    }
+
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>Assign Teacher to Class</h2>
+
+        <form id="assignmentForm">
+          <div class="sd-form-grid">
+            <div class="sd-field">
+              <label>Teacher</label>
+              <select id="assignmentTeacher" required>
+                <option value="">Loading...</option>
+              </select>
+            </div>
+
+            <div class="sd-field">
+              <label>Class</label>
+              <select id="assignmentClass" required>
+                <option value="">Select Class</option>
+                ${classOptions.map(c => `<option>${escapeHTML(c)}</option>`).join("")}
+              </select>
+            </div>
+
+            ${makeField("Section (optional)", "assignmentSection", "text", false)}
+          </div>
+
+          <button class="sd-btn">Assign Teacher</button>
+          <div class="sd-status" id="assignmentStatus" hidden></div>
+        </form>
+      </div>
+
+      <div class="sd-card">
+        <h2>Current Assignments</h2>
+        <div class="sd-status" id="assignmentListStatus">Loading...</div>
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead><tr><th>Teacher</th><th>Class</th><th>Section</th></tr></thead>
+            <tbody id="assignmentBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    const { data: teachers, error } = await db.from("profiles")
+      .select("id, full_name, phone")
       .eq("role", "teacher")
       .order("full_name");
 
     if (error) {
-      showError(error);
+      statusMessage("assignmentStatus", error.message, true);
       return;
     }
 
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Teachers</h2>
-        ${isSuperAdmin() ? `<button class="sd-btn" id="sdAddTeacher">Create Teacher Account</button>` : ""}
-        <div class="sd-table-wrap">
-          <table class="sd-table">
-            <thead><tr><th>Name</th><th>Mobile</th></tr></thead>
-            <tbody>
-              ${(data || []).map(item => `
-                <tr>
-                  <td>${escapeHTML(item.full_name)}</td>
-                  <td>${escapeHTML(item.phone)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
+    const select = area.querySelector("#assignmentTeacher");
+    select.replaceChildren();
+    select.add(new Option("Select Teacher", ""));
 
-    $("#sdAddTeacher", activeWorkArea)?.addEventListener("click", () => {
-      showCreateUserForm("teacher");
+    (teachers || []).forEach(t => {
+      select.add(new Option(
+        `${t.full_name || "Teacher"} (${t.phone || ""})`,
+        t.id
+      ));
     });
+
+    area.querySelector("#assignmentForm").addEventListener("submit", async e => {
+      e.preventDefault();
+
+      const record = {
+        teacher_id: select.value,
+        class_name: area.querySelector("#assignmentClass").value,
+        section: area.querySelector("#assignmentSection").value.trim() || null
+      };
+
+      const { error } = await db.from("teacher_class_assignments").insert(record);
+
+      if (error) {
+        statusMessage("assignmentStatus", error.message, true);
+        return;
+      }
+
+      statusMessage("assignmentStatus", "Teacher assign ho gaya.");
+      await loadAssignments();
+    });
+
+    await loadAssignments();
   }
 
-  // ==========================================
-  // 17. PARENTS
-  // ==========================================
+  async function loadAssignments() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    const status = area.querySelector("#assignmentListStatus");
+    const body = area.querySelector("#assignmentBody");
 
-  async function showParents() {
-    if (!isSchoolAdmin()) return;
-
-    setLoading(activeWorkArea);
-
-    const { data, error } = await db
-      .from("profiles")
-      .select("id,full_name,phone,role")
-      .eq("role", "parent")
-      .order("full_name");
+    const { data, error } = await db.from("teacher_class_assignments")
+      .select("teacher_id, class_name, section")
+      .order("class_name");
 
     if (error) {
-      showError(error);
+      status.textContent = error.message;
       return;
     }
 
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Parents</h2>
-        ${isSuperAdmin() ? `<button class="sd-btn" id="sdAddParent">Create Parent Account</button>` : ""}
-        <div class="sd-table-wrap">
-          <table class="sd-table">
-            <thead><tr><th>Name</th><th>Mobile</th></tr></thead>
-            <tbody>
-              ${(data || []).map(item => `
-                <tr>
-                  <td>${escapeHTML(item.full_name)}</td>
-                  <td>${escapeHTML(item.phone)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
+    const ids = [...new Set((data || []).map(x => x.teacher_id))];
+    let profiles = [];
 
-    $("#sdAddParent", activeWorkArea)?.addEventListener("click", () => {
-      showCreateUserForm("parent");
+    if (ids.length) {
+      const result = await db.from("profiles")
+        .select("id, full_name")
+        .in("id", ids);
+
+      if (!result.error) profiles = result.data || [];
+    }
+
+    body.replaceChildren();
+
+    (data || []).forEach(a => {
+      const teacher = profiles.find(p => p.id === a.teacher_id);
+
+      addTableRow(body, [
+        teacher?.full_name || a.teacher_id,
+        a.class_name,
+        a.section || "All"
+      ]);
     });
+
+    status.textContent = "Assignments: " + (data || []).length;
   }
 
   // ==========================================
-  // 18. PRINCIPAL AND ADMIN ACCOUNTS
+  // 19. PARENT LINKING
   // ==========================================
 
-  function showManagementAccounts() {
-    if (!isSuperAdmin()) return;
+  async function showParentLinking() {
+    if (!isSchoolAdmin()) {
+      showNotice("Permission nahi hai.");
+      return;
+    }
 
-    activeWorkArea.innerHTML = `
+    const area = setWork(`
       <div class="sd-card">
-        <h2>Management Accounts</h2>
-        <button class="sd-btn" id="sdCreatePrincipal">Create Principal Account</button>
-        <button class="sd-btn" id="sdCreateAdmin">Create Admin Account</button>
-      </div>
-    `;
+        <h2>Link Parent with Student</h2>
 
-    $("#sdCreatePrincipal", activeWorkArea).addEventListener("click", () => {
-      showCreateUserForm("principal");
-    });
-
-    $("#sdCreateAdmin", activeWorkArea).addEventListener("click", () => {
-      showCreateUserForm("admin");
-    });
-  }
-
-  // ==========================================
-  // 19. MY CHILDREN
-  // ==========================================
-
-  async function showMyChildren() {
-    if (currentProfile?.role !== "parent") return;
-
-    setLoading(activeWorkArea);
-
-    const { data: links, error } = await db
-      .from("parent_students")
-      .select("student_id")
-      .eq("parent_id", currentProfile.id);
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    const ids = (links || []).map(link => link.student_id);
-
-    if (!ids.length) {
-      activeWorkArea.innerHTML = `
-        <div class="sd-card">
-          <h2>My Children</h2>
-          <p>Abhi aapke account se koi student link nahi hai.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const { data, error: studentError } = await db
-      .from("students")
-      .select("*")
-      .in("id", ids);
-
-    if (studentError) {
-      showError(studentError);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>My Children</h2>
-        ${(data || []).map(student => `
-          <div class="sd-card">
-            <h3>${escapeHTML(student.full_name)}</h3>
-            <p>Admission Number: ${escapeHTML(student.admission_number)}</p>
-            <p>Class: ${escapeHTML(student.class_name)} ${escapeHTML(student.section)}</p>
-            <p>Session: ${escapeHTML(student.academic_session)}</p>
+        <form id="parentLinkForm">
+          <div class="sd-form-grid">
+            ${makeField("Parent Mobile Number", "linkParentPhone", "tel")}
+            ${makeField("Student Admission Number", "linkStudentAdmission")}
           </div>
-        `).join("")}
+
+          <button class="sd-btn">Link Parent and Student</button>
+          <div class="sd-status" id="parentLinkStatus" hidden></div>
+        </form>
       </div>
-    `;
+    `);
+
+    area.querySelector("#parentLinkForm").addEventListener("submit", async e => {
+      e.preventDefault();
+
+      const phone = normalizePhone(
+        area.querySelector("#linkParentPhone").value
+      );
+
+      const admission = area.querySelector("#linkStudentAdmission").value.trim();
+
+      if (!phone) {
+        statusMessage("parentLinkStatus", "Mobile number check karein.", true);
+        return;
+      }
+
+      const { data: parent, error: parentError } = await db.from("profiles")
+        .select("id, role")
+        .eq("phone", phone)
+        .maybeSingle();
+
+      if (parentError || !parent ||
+          normalizeRole(parent.role) !== "parent") {
+        statusMessage("parentLinkStatus", "Parent account nahi mila.", true);
+        return;
+      }
+
+      const { data: student, error: studentError } = await db.from("students")
+        .select("id, full_name")
+        .eq("admission_number", admission)
+        .maybeSingle();
+
+      if (studentError || !student) {
+        statusMessage("parentLinkStatus", "Student nahi mila.", true);
+        return;
+      }
+
+      const { error } = await db.from("parent_students").upsert({
+        parent_id: parent.id,
+        student_id: student.id
+      }, {
+        onConflict: "parent_id,student_id",
+        ignoreDuplicates: true
+      });
+
+      if (error) {
+        statusMessage("parentLinkStatus", error.message, true);
+        return;
+      }
+
+      statusMessage(
+        "parentLinkStatus",
+        "Parent " + student.full_name + " se link ho gaya."
+      );
+    });
   }
 
   // ==========================================
@@ -1133,749 +2147,210 @@
   // ==========================================
 
   async function showTeacherStudents() {
-    if (currentProfile?.role !== "teacher") return;
+    const area = setWork(`
+      <div class="sd-card">
+        <h2>My Assigned Students</h2>
+        <div class="sd-status" id="teacherStudentStatus">Loading...</div>
 
-    setLoading(activeWorkArea);
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead><tr><th>Name</th><th>Class</th><th>Section</th></tr></thead>
+            <tbody id="teacherStudentBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `);
+
+    const status = area.querySelector("#teacherStudentStatus");
+    const body = area.querySelector("#teacherStudentBody");
 
     const { data: assignments, error } = await db
       .from("teacher_class_assignments")
-      .select("class_name,section")
+      .select("class_name, section")
       .eq("teacher_id", currentProfile.id);
 
     if (error) {
-      showError(error);
+      status.textContent = error.message;
       return;
     }
 
     if (!assignments?.length) {
-      activeWorkArea.innerHTML = `<div class="sd-card">Aapko abhi koi class assign nahi hui hai.</div>`;
+      status.textContent = "Abhi koi class assign nahi hai.";
       return;
     }
 
-    const classNames = [...new Set(assignments.map(item => item.class_name))];
-
-    const { data, error: studentError } = await db
-      .from("students")
-      .select("*")
-      .in("class_name", classNames)
+    const { data: students, error: studentError } = await db.from("students")
+      .select("full_name, class_name, section")
       .order("full_name");
 
     if (studentError) {
-      showError(studentError);
+      status.textContent = studentError.message;
       return;
     }
 
-    const assigned = (data || []).filter(student =>
-      assignments.some(item =>
-        item.class_name === student.class_name &&
-        (!item.section || item.section === student.section)
+    const allowed = (students || []).filter(student =>
+      assignments.some(a =>
+        a.class_name === student.class_name &&
+        (!a.section || a.section === student.section)
       )
     );
 
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>My Assigned Students</h2>
-        <div class="sd-table-wrap">
-          <table class="sd-table">
-            <thead><tr><th>Name</th><th>Admission No.</th><th>Class</th><th>Section</th></tr></thead>
-            <tbody>
-              ${assigned.map(student => `
-                <tr>
-                  <td>${escapeHTML(student.full_name)}</td>
-                  <td>${escapeHTML(student.admission_number)}</td>
-                  <td>${escapeHTML(student.class_name)}</td>
-                  <td>${escapeHTML(student.section)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
+    allowed.forEach(s => {
+      addTableRow(body, [s.full_name, s.class_name, s.section]);
+    });
+
+    status.textContent = "Assigned students: " + allowed.length;
   }
 
   // ==========================================
-  // 21. ADMISSIONS
+  // 21. PARENT CHILDREN
   // ==========================================
 
-  async function showAdmissions() {
-    if (!isSchoolAdmin()) return;
-
-    setLoading(activeWorkArea);
-
-    const { data, error } = await db
-      .from("admissions")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
+  async function showParentChildren() {
+    const area = setWork(`
       <div class="sd-card">
-        <h2>Admission Applications</h2>
+        <h2>My Children</h2>
+        <div class="sd-status" id="parentChildStatus">Loading...</div>
+
         <div class="sd-table-wrap">
           <table class="sd-table">
             <thead>
-              <tr><th>Student</th><th>Parent</th><th>Phone</th><th>Class</th><th>Status</th></tr>
+              <tr>
+                <th>Admission No.</th><th>Name</th><th>Class</th><th>Section</th>
+              </tr>
             </thead>
-            <tbody>
-              ${(data || []).map(item => `
-                <tr>
-                  <td>${escapeHTML(item.student_name)}</td>
-                  <td>${escapeHTML(item.parent_name)}</td>
-                  <td>${escapeHTML(item.phone)}</td>
-                  <td>${escapeHTML(item.class_applied)}</td>
-                  <td>${escapeHTML(item.status)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
+            <tbody id="parentChildBody"></tbody>
           </table>
         </div>
       </div>
-    `;
-  }
+    `);
 
-  // ==========================================
-  // 22. ATTENDANCE
-  // ==========================================
+    const status = area.querySelector("#parentChildStatus");
+    const body = area.querySelector("#parentChildBody");
 
-  async function showAttendance() {
-    if (currentProfile?.role === "parent") {
-      activeWorkArea.innerHTML = `
-        <div class="sd-card">
-          Attendance details ke liye school se sampark karein.
-        </div>
-      `;
-      return;
-    }
-
-    if (!["teacher", "admin", "principal", "super_admin"].includes(currentProfile?.role)) {
-      return;
-    }
-
-    setLoading(activeWorkArea);
-
-    const { data: students, error } = await db
-      .from("students")
-      .select("id,full_name,admission_number,class_name,section")
-      .order("full_name");
+    const { data: links, error } = await db.from("parent_students")
+      .select("student_id")
+      .eq("parent_id", currentProfile.id);
 
     if (error) {
-      showError(error);
+      status.textContent = error.message;
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    if (!links?.length) {
+      status.textContent = "Abhi koi student link nahi hai.";
+      return;
+    }
 
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Mark Attendance</h2>
-        <form id="sdAttendanceForm">
-          ${makeField("Attendance Date", "attendance_date", today, "date")}
-          <div class="sd-table-wrap">
-            <table class="sd-table">
-              <thead><tr><th>Student</th><th>Class</th><th>Status</th></tr></thead>
-              <tbody>
-                ${(students || []).map(student => `
-                  <tr>
-                    <td>${escapeHTML(student.full_name)}</td>
-                    <td>${escapeHTML(student.class_name)}</td>
-                    <td>
-                      <select name="status_${escapeHTML(student.id)}">
-                        <option value="present">Present</option>
-                        <option value="absent">Absent</option>
-                        <option value="late">Late</option>
-                      </select>
-                    </td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-          <button class="sd-btn" type="submit">Save Attendance</button>
-        </form>
-      </div>
-    `;
+    const ids = links.map(x => x.student_id);
 
-    $("#sdAttendanceForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
+    const { data: students, error: studentError } = await db.from("students")
+      .select("admission_number, full_name, class_name, section")
+      .in("id", ids);
 
-      const form = new FormData(event.currentTarget);
-      const date = String(form.get("attendance_date") || "");
+    if (studentError) {
+      status.textContent = studentError.message;
+      return;
+    }
 
-      const records = (students || []).map(student => ({
-        student_id: student.id,
-        attendance_date: date,
-        status: String(form.get(`status_${student.id}`) || "present"),
-        marked_by: currentProfile.id
-      }));
-
-      const { error: saveError } = await db
-        .from("attendance")
-        .upsert(records, { onConflict: "student_id,attendance_date" });
-
-      if (saveError) {
-        showError(saveError);
-        return;
-      }
-
-      notify("Attendance save ho gayi.", "success");
+    (students || []).forEach(s => {
+      addTableRow(body, [
+        s.admission_number,
+        s.full_name,
+        s.class_name,
+        s.section
+      ]);
     });
+
+    status.textContent = "Linked children: " + (students || []).length;
   }
 
   // ==========================================
-  // 23. FEES
+  // 22. ADMISSIONS
   // ==========================================
 
-  async function showFees() {
-    setLoading(activeWorkArea);
-
-    let query = db
-      .from("fee_payments")
-      .select("*")
-      .order("payment_date", { ascending: false });
-
-    if (currentProfile?.role === "parent") {
-      const { data: links, error } = await db
-        .from("parent_students")
-        .select("student_id")
-        .eq("parent_id", currentProfile.id);
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      const ids = (links || []).map(item => item.student_id);
-
-      if (!ids.length) {
-        activeWorkArea.innerHTML = `<div class="sd-card">Koi linked student nahi mila.</div>`;
-        return;
-      }
-
-      query = query.in("student_id", ids);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      showError(error);
+  async function showAdmissions() {
+    if (!isSchoolAdmin()) {
+      showNotice("Permission nahi hai.");
       return;
     }
 
-    activeWorkArea.innerHTML = `
+    const area = setWork(`
       <div class="sd-card">
-        <h2>Fee Records</h2>
-        ${isSchoolAdmin() ? `<button class="sd-btn" id="sdAddFee">Add Fee Payment</button>` : ""}
+        <h2>Admission Applications</h2>
+        <div class="sd-status" id="admissionStatus">Loading...</div>
+
         <div class="sd-table-wrap">
           <table class="sd-table">
-            <thead><tr><th>Student ID</th><th>Amount</th><th>Date</th><th>Description</th><th>Receipt</th></tr></thead>
-            <tbody>
-              ${(data || []).map(item => `
-                <tr>
-                  <td>${escapeHTML(item.student_id)}</td>
-                  <td>₹${escapeHTML(item.amount)}</td>
-                  <td>${escapeHTML(item.payment_date)}</td>
-                  <td>${escapeHTML(item.description)}</td>
-                  <td>${escapeHTML(item.receipt_number)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
+            <thead>
+              <tr>
+                <th>Student</th><th>Parent</th><th>Phone</th>
+                <th>Class</th><th>Status</th><th>Update</th>
+              </tr>
+            </thead>
+            <tbody id="admissionBody"></tbody>
           </table>
         </div>
       </div>
-    `;
+    `);
 
-    $("#sdAddFee", activeWorkArea)?.addEventListener("click", showAddFeeForm);
-  }
+    const status = area.querySelector("#admissionStatus");
+    const body = area.querySelector("#admissionBody");
 
-  async function showAddFeeForm() {
-    if (!isSchoolAdmin()) return;
-
-    const { data: students, error } = await db
-      .from("students")
-      .select("id,full_name,admission_number")
-      .order("full_name");
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Add Fee Payment</h2>
-        <form id="sdFeeForm">
-          <label class="sd-field">
-            <span>Student</span>
-            <select name="student_id" required>
-              <option value="">Select Student</option>
-              ${(students || []).map(student => `
-                <option value="${escapeHTML(student.id)}">
-                  ${escapeHTML(student.full_name)} - ${escapeHTML(student.admission_number)}
-                </option>
-              `).join("")}
-            </select>
-          </label>
-          ${makeField("Amount", "amount", "", "number")}
-          ${makeField("Payment Date", "payment_date", new Date().toISOString().slice(0, 10), "date")}
-          ${makeField("Receipt Number", "receipt_number")}
-          ${makeField("Fee Type", "fee_type")}
-          ${makeField("Payment Mode", "payment_mode")}
-          ${makeField("Description", "description")}
-          ${makeField("Academic Session", "academic_session", settings.academicSession || "")}
-          <button class="sd-btn" type="submit">Save Fee</button>
-        </form>
-      </div>
-    `;
-
-    $("#sdFeeForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      const record = {
-        student_id: String(form.get("student_id") || ""),
-        amount: Number(form.get("amount")),
-        payment_date: String(form.get("payment_date") || ""),
-        receipt_number: String(form.get("receipt_number") || ""),
-        fee_type: String(form.get("fee_type") || ""),
-        payment_mode: String(form.get("payment_mode") || ""),
-        description: String(form.get("description") || ""),
-        academic_session: String(form.get("academic_session") || ""),
-        recorded_by: currentProfile.id
-      };
-
-      if (!record.student_id || !(record.amount > 0)) {
-        notify("Student aur valid amount zaroori hai.", "error");
-        return;
-      }
-
-      const { error } = await db.from("fee_payments").insert(record);
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      notify("Fee payment save ho gayi.", "success");
-      showFees();
-    });
-  }
-
-  // ==========================================
-  // 24. RESULTS
-  // ==========================================
-
-  async function showResults() {
-    setLoading(activeWorkArea);
-
-    let query = db
-      .from("results")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (currentProfile?.role === "parent") {
-      const { data: links, error } = await db
-        .from("parent_students")
-        .select("student_id")
-        .eq("parent_id", currentProfile.id);
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      const ids = (links || []).map(item => item.student_id);
-
-      if (!ids.length) {
-        activeWorkArea.innerHTML = `<div class="sd-card">Koi linked student nahi mila.</div>`;
-        return;
-      }
-
-      query = query.in("student_id", ids);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Results</h2>
-        ${isSchoolAdmin() || currentProfile?.role === "teacher"
-          ? `<button class="sd-btn" id="sdAddResult">Add Result</button>`
-          : ""}
-        <div class="sd-table-wrap">
-          <table class="sd-table">
-            <thead><tr><th>Student</th><th>Exam</th><th>Subject</th><th>Marks</th><th>Maximum</th><th>Grade</th></tr></thead>
-            <tbody>
-              ${(data || []).map(item => `
-                <tr>
-                  <td>${escapeHTML(item.student_id)}</td>
-                  <td>${escapeHTML(item.exam_name)}</td>
-                  <td>${escapeHTML(item.subject)}</td>
-                  <td>${escapeHTML(item.marks_obtained)}</td>
-                  <td>${escapeHTML(item.maximum_marks)}</td>
-                  <td>${escapeHTML(item.grade)}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-
-    $("#sdAddResult", activeWorkArea)?.addEventListener("click", showAddResultForm);
-  }
-
-  async function showAddResultForm() {
-    if (!isSchoolAdmin() && currentProfile?.role !== "teacher") return;
-
-    const { data: students, error } = await db
-      .from("students")
-      .select("id,full_name")
-      .order("full_name");
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Add Result</h2>
-        <form id="sdResultForm">
-          <label class="sd-field">
-            <span>Student</span>
-            <select name="student_id" required>
-              <option value="">Select Student</option>
-              ${(students || []).map(student => `
-                <option value="${escapeHTML(student.id)}">${escapeHTML(student.full_name)}</option>
-              `).join("")}
-            </select>
-          </label>
-          ${makeField("Exam Name", "exam_name")}
-          ${makeField("Subject", "subject")}
-          ${makeField("Marks Obtained", "marks_obtained", "", "number")}
-          ${makeField("Maximum Marks", "maximum_marks", "", "number")}
-          ${makeField("Grade", "grade")}
-          ${makeField("Academic Session", "academic_session", settings.academicSession || "")}
-          <button class="sd-btn" type="submit">Save Result</button>
-        </form>
-      </div>
-    `;
-
-    $("#sdResultForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      const record = {
-        student_id: String(form.get("student_id") || ""),
-        exam_name: String(form.get("exam_name") || ""),
-        subject: String(form.get("subject") || ""),
-        marks_obtained: Number(form.get("marks_obtained")),
-        maximum_marks: Number(form.get("maximum_marks")),
-        grade: String(form.get("grade") || ""),
-        academic_session: String(form.get("academic_session") || ""),
-        entered_by: currentProfile.id
-      };
-
-      if (!record.student_id || !record.subject || record.maximum_marks <= 0) {
-        notify("Student, subject aur maximum marks sahi bharein.", "error");
-        return;
-      }
-
-      const { error } = await db.from("results").insert(record);
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      notify("Result save ho gaya.", "success");
-      showResults();
-    });
-  }
-
-  // ==========================================
-  // 25. NOTICES
-  // ==========================================
-
-  async function showNotices() {
-    setLoading(activeWorkArea);
-
-    const { data, error } = await db
-      .from("notices")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      showError(error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>School Notices</h2>
-        ${isSchoolAdmin() ? `<button class="sd-btn" id="sdAddNotice">Add Notice</button>` : ""}
-      </div>
-
-      ${(data || []).map(item => `
-        <div class="sd-card">
-          <h3>${escapeHTML(item.title)}</h3>
-          <p>${escapeHTML(item.message)}</p>
-          <small>${escapeHTML(item.created_at || "")}</small>
-        </div>
-      `).join("")}
-    `;
-
-    $("#sdAddNotice", activeWorkArea)?.addEventListener("click", showAddNoticeForm);
-  }
-
-  function showAddNoticeForm() {
-    if (!isSchoolAdmin()) return;
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Add Notice</h2>
-        <form id="sdNoticeForm">
-          ${makeField("Notice Title", "title")}
-          <label class="sd-field">
-            <span>Notice Message</span>
-            <textarea name="message" rows="5" required></textarea>
-          </label>
-          <button class="sd-btn" type="submit">Publish Notice</button>
-        </form>
-      </div>
-    `;
-
-    $("#sdNoticeForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      const { error } = await db.from("notices").insert({
-        title: String(form.get("title") || "").trim(),
-        message: String(form.get("message") || "").trim(),
-        created_by: currentProfile.id
-      });
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      notify("Notice publish ho gaya.", "success");
-      showNotices();
-    });
-  }
-
-  // ==========================================
-  // 26. TEACHER ASSIGNMENTS
-  // ==========================================
-
-  async function showAssignments() {
-    if (!isSchoolAdmin()) return;
-
-    const [teachers, students, assignments] = await Promise.all([
-      db.from("profiles").select("id,full_name").eq("role", "teacher"),
-      db.from("students").select("class_name,section"),
-      db.from("teacher_class_assignments").select("*")
-    ]);
-
-    if (teachers.error || students.error || assignments.error) {
-      showError(teachers.error || students.error || assignments.error);
-      return;
-    }
-
-    const classes = [...new Set((students.data || []).map(s => s.class_name).filter(Boolean))];
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Teacher Class Assignments</h2>
-        <form id="sdAssignmentForm">
-          <label class="sd-field">
-            <span>Teacher</span>
-            <select name="teacher_id" required>
-              <option value="">Select Teacher</option>
-              ${(teachers.data || []).map(t => `
-                <option value="${escapeHTML(t.id)}">${escapeHTML(t.full_name)}</option>
-              `).join("")}
-            </select>
-          </label>
-          <label class="sd-field">
-            <span>Class</span>
-            <select name="class_name" required>
-              <option value="">Select Class</option>
-              ${classes.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join("")}
-            </select>
-          </label>
-          ${makeField("Section (optional)", "section")}
-          <button class="sd-btn" type="submit">Assign Class</button>
-        </form>
-      </div>
-
-      <div class="sd-card">
-        <h3>Current Assignments</h3>
-        ${(assignments.data || []).map(a => `
-          <p>Teacher ID: ${escapeHTML(a.teacher_id)} — ${escapeHTML(a.class_name)} ${escapeHTML(a.section || "")}</p>
-        `).join("")}
-      </div>
-    `;
-
-    $("#sdAssignmentForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      const { error } = await db.from("teacher_class_assignments").insert({
-        teacher_id: String(form.get("teacher_id")),
-        class_name: String(form.get("class_name")),
-        section: String(form.get("section") || "").trim() || null
-      });
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      notify("Teacher assign ho gaya.", "success");
-      showAssignments();
-    });
-  }
-
-  // ==========================================
-  // 27. PARENT STUDENT LINKING
-  // ==========================================
-
-  async function showParentLinking() {
-    if (!isSchoolAdmin()) return;
-
-    const [parents, students, links] = await Promise.all([
-      db.from("profiles").select("id,full_name,phone").eq("role", "parent"),
-      db.from("students").select("id,full_name,admission_number"),
-      db.from("parent_students").select("*")
-    ]);
-
-    if (parents.error || students.error || links.error) {
-      showError(parents.error || students.error || links.error);
-      return;
-    }
-
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Link Parent with Student</h2>
-        <form id="sdLinkForm">
-          <label class="sd-field">
-            <span>Parent</span>
-            <select name="parent_id" required>
-              <option value="">Select Parent</option>
-              ${(parents.data || []).map(p => `
-                <option value="${escapeHTML(p.id)}">${escapeHTML(p.full_name)} (${escapeHTML(p.phone)})</option>
-              `).join("")}
-            </select>
-          </label>
-          <label class="sd-field">
-            <span>Student</span>
-            <select name="student_id" required>
-              <option value="">Select Student</option>
-              ${(students.data || []).map(s => `
-                <option value="${escapeHTML(s.id)}">${escapeHTML(s.full_name)} - ${escapeHTML(s.admission_number)}</option>
-              `).join("")}
-            </select>
-          </label>
-          <button class="sd-btn" type="submit">Link Parent</button>
-        </form>
-      </div>
-
-      <div class="sd-card">
-        <h3>Existing Links</h3>
-        ${(links.data || []).map(link => `
-          <p>Parent ID: ${escapeHTML(link.parent_id)} — Student ID: ${escapeHTML(link.student_id)}</p>
-        `).join("")}
-      </div>
-    `;
-
-    $("#sdLinkForm", activeWorkArea).addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const form = new FormData(event.currentTarget);
-
-      const { error } = await db.from("parent_students").insert({
-        parent_id: String(form.get("parent_id")),
-        student_id: String(form.get("student_id"))
-      });
-
-      if (error) {
-        showError(error);
-        return;
-      }
-
-      notify("Parent student se link ho gaya.", "success");
-      showParentLinking();
-    });
-  }
-
-  // ==========================================
-  // 28. AUDIT LOGS
-  // ==========================================
-
-  async function showAuditLogs() {
-    if (!isSchoolAdmin()) return;
-
-    setLoading(activeWorkArea);
-
-    const { data, error } = await db
-      .from("audit_logs")
+    const { data, error } = await db.from("admissions")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(200);
 
     if (error) {
-      showError(error);
+      status.textContent = error.message;
       return;
     }
 
-    activeWorkArea.innerHTML = `
-      <div class="sd-card">
-        <h2>Audit Logs</h2>
-        <div class="sd-table-wrap">
-          <table class="sd-table">
-            <thead><tr><th>Time</th><th>Action</th><th>Details</th></tr></thead>
-            <tbody>
-              ${(data || []).map(log => `
-                <tr>
-                  <td>${escapeHTML(log.created_at)}</td>
-                  <td>${escapeHTML(log.action)}</td>
-                  <td>${escapeHTML(JSON.stringify(log.details || {}))}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
+    (data || []).forEach(admission => {
+      const row = body.insertRow();
+
+      [
+        admission.student_name,
+        admission.parent_name,
+        admission.phone,
+        admission.class_applied,
+        admission.status
+      ].forEach(v => row.insertCell().textContent = v || "—");
+
+      const cell = row.insertCell();
+      const select = document.createElement("select");
+
+      ["pending", "approved", "rejected"].forEach(s => {
+        select.add(new Option(s, s));
+      });
+
+      select.value = admission.status || "pending";
+
+      const button = document.createElement("button");
+      button.className = "sd-btn small";
+      button.textContent = "Save";
+
+      button.onclick = async () => {
+        const { error: updateError } = await db.from("admissions")
+          .update({ status: select.value })
+          .eq("id", admission.id);
+
+        if (updateError) {
+          showNotice(updateError.message);
+        } else {
+          showNotice("Admission status update ho gaya.");
+        }
+      };
+
+      cell.append(select, button);
+    });
+
+    status.textContent = "Applications: " + (data || []).length;
   }
 
   // ==========================================
-  // 29. OPTIONAL MANAGEMENT MENU
-  // ==========================================
-
-  if (isSuperAdmin()) {
-    // Management account options are available through this function.
-    // Existing Super Admin account management remains protected by role checks.
-  }
-
-  // ==========================================
-  // 30. AUTH SESSION RESTORE
+  // 23. SESSION RESTORE
   // ==========================================
 
   db.auth.onAuthStateChange(event => {
@@ -1883,7 +2358,6 @@
       dashboard.remove();
       dashboard = null;
       currentProfile = null;
-      activeWorkArea = null;
     }
   });
 
@@ -1894,7 +2368,6 @@
 
     try {
       const profile = await getMyProfile();
-      currentProfile = profile;
       await renderDashboard(profile);
     } catch (error) {
       console.warn("Session restore failed:", error.message);
@@ -1902,11 +2375,11 @@
     }
   }
 
-  // Settings load first, then restore dashboard.
-  loadPublicSchoolSettings().finally(() => {
+  // Pehle school settings load hongi, phir login session restore hoga.
+  loadPublicSchoolSettings().then(() => {
     restoreSession();
   });
 
-  console.log("School website initialized. Student Login UI is disabled.");
+  console.log("School website initialized. Student login is disabled.");
 
 })();
