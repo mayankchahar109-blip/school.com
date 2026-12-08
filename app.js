@@ -25,7 +25,6 @@
   });
 
   const contact = document.querySelector(".contact-pill");
-
   if (contact && settings.phone) {
     contact.href = `tel:${settings.phone}`;
   }
@@ -57,11 +56,16 @@
     return;
   }
 
-  const projectUrl = config.url.replace(/\/+$/, "");
-
   const db = window.supabase.createClient(
-    projectUrl,
-    config.anonKey
+    config.url.replace(/\/+$/, ""),
+    config.anonKey,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    }
   );
 
   window.schoolSupabase = db;
@@ -97,17 +101,13 @@
           class="school-login-close"
           aria-label="Close">×</button>
 
-        <h2 id="loginHeading">Super Admin Login</h2>
+        <h2>Super Admin Login</h2>
 
-        <p id="loginSubheading">
-          Login using your email and password.
-        </p>
+        <p>Login using your email and password.</p>
 
         <form id="schoolLoginForm">
 
-          <label for="loginIdentity">
-            Email Address
-          </label>
+          <label for="loginIdentity">Email Address</label>
 
           <input
             id="loginIdentity"
@@ -117,9 +117,7 @@
             required
           >
 
-          <label for="loginPassword">
-            Password
-          </label>
+          <label for="loginPassword">Password</label>
 
           <input
             id="loginPassword"
@@ -144,7 +142,7 @@
   modal.hidden = true;
 
   // =====================================
-  // 6. LOGIN DESIGN
+  // 6. DESIGN
   // =====================================
 
   const style = document.createElement("style");
@@ -181,6 +179,7 @@
     .school-login-box p {
       text-align: center;
       color: #716674;
+      overflow-wrap: anywhere;
     }
 
     .school-login-box label {
@@ -233,14 +232,11 @@
     #loginMessage {
       min-height: 20px;
       font-size: 13px;
-      overflow-wrap: anywhere;
     }
 
     #schoolLoginModal[hidden] {
       display: none;
     }
-
-    /* SUPER ADMIN DASHBOARD */
 
     #superAdminDashboard {
       position: fixed;
@@ -405,7 +401,6 @@
 
   const overlay = modal.querySelector(".school-login-overlay");
   const closeButton = modal.querySelector(".school-login-close");
-
   const form = document.getElementById("schoolLoginForm");
   const identityInput = document.getElementById("loginIdentity");
   const passwordInput = document.getElementById("loginPassword");
@@ -428,19 +423,15 @@
   closeButton.addEventListener("click", closeLogin);
 
   overlay.addEventListener("click", event => {
-    if (event.target === overlay) {
-      closeLogin();
-    }
+    if (event.target === overlay) closeLogin();
   });
 
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !modal.hidden) {
-      closeLogin();
-    }
+    if (event.key === "Escape" && !modal.hidden) closeLogin();
   });
 
   // =====================================
-  // 8. OPEN ADMIN LOGIN
+  // 8. ADMIN LOGIN BUTTON
   // =====================================
 
   document.querySelectorAll(".login-card").forEach(card => {
@@ -492,14 +483,10 @@
     const dashboard = document.createElement("div");
     dashboard.id = "superAdminDashboard";
 
-    const schoolName = settings.name || "School Management";
-
     dashboard.innerHTML = `
       <header class="sa-topbar">
         <div class="sa-brand" id="saSchoolName"></div>
-        <button class="sa-logout" id="saLogout">
-          Logout
-        </button>
+        <button class="sa-logout" id="saLogout">Logout</button>
       </header>
 
       <main class="sa-content">
@@ -510,12 +497,9 @@
           <p>School Management Control Center</p>
         </section>
 
-        <h2 class="sa-section-title">
-          Dashboard Overview
-        </h2>
+        <h2 class="sa-section-title">Dashboard Overview</h2>
 
         <section class="sa-stats">
-
           <div class="sa-stat">
             <span>Total Students</span>
             <strong id="saStudentCount">...</strong>
@@ -535,15 +519,11 @@
             <span>Admission Requests</span>
             <strong id="saAdmissionCount">...</strong>
           </div>
-
         </section>
 
-        <h2 class="sa-section-title">
-          School Management
-        </h2>
+        <h2 class="sa-section-title">School Management</h2>
 
         <section class="sa-menu">
-
           <button data-section="Students">
             Students
             <small>Student records and profiles</small>
@@ -588,23 +568,22 @@
             PDF Backup
             <small>School data backup</small>
           </button>
-
         </section>
 
         <div class="sa-footer">
           Super Admin Access · School Management System
         </div>
-
       </main>
     `;
 
     document.body.appendChild(dashboard);
 
-    dashboard.querySelector("#saSchoolName").textContent = schoolName;
+    dashboard.querySelector("#saSchoolName").textContent =
+      settings.name || "School Management";
+
     dashboard.querySelector("#saWelcomeName").textContent =
       "Welcome, " + (profile.full_name || "Super Admin");
 
-    // Load counts
     const [students, teachers, parents, admissions] =
       await Promise.all([
         getCount("students"),
@@ -618,7 +597,6 @@
     dashboard.querySelector("#saParentCount").textContent = parents;
     dashboard.querySelector("#saAdmissionCount").textContent = admissions;
 
-    // Temporary section notices
     dashboard.querySelectorAll("[data-section]").forEach(button => {
       button.addEventListener("click", () => {
         showNotice(
@@ -628,7 +606,6 @@
       });
     });
 
-    // Logout
     dashboard.querySelector("#saLogout").addEventListener("click", async () => {
       const button = dashboard.querySelector("#saLogout");
 
@@ -651,7 +628,7 @@
   }
 
   // =====================================
-  // 11. SUPER ADMIN EMAIL LOGIN
+  // 11. SUPER ADMIN LOGIN
   // =====================================
 
   form.addEventListener("submit", async event => {
@@ -667,16 +644,16 @@
 
     submitButton.disabled = true;
     submitButton.textContent = "Please wait...";
-    message.textContent = "Checking Super Admin login...";
+    message.textContent = "Checking login...";
 
     let loginStage = "Email login";
 
     try {
-      // Direct Supabase Email + Password Login
+      // Step 1: Login
       const { data: loginData, error: loginError } =
         await db.auth.signInWithPassword({
-          email: email,
-          password: password
+          email,
+          password
         });
 
       if (loginError) {
@@ -684,49 +661,78 @@
       }
 
       if (!loginData?.user?.id) {
-        throw new Error("Supabase user ID nahi mila.");
+        throw new Error("Supabase User ID nahi mila.");
       }
 
-      // Verify user session
+      // Step 2: Verify current session
       loginStage = "Session verification";
 
       const { data: authData, error: authError } =
         await db.auth.getUser();
 
-      if (authError || !authData?.user) {
-        await db.auth.signOut();
+      if (authError) {
+        throw new Error(authError.message);
+      }
+
+      if (!authData?.user?.id) {
         throw new Error("Login session verify nahi hua.");
       }
 
-      // Get profile from database
+      // Use the authenticated user's exact ID
+      const userId = authData.user.id;
+
+      console.log("Logged-in User ID:", userId);
+
+      // Step 3: Fetch profile
       loginStage = "Super Admin profile verification";
 
-      const { data: profile, error: profileError } = await db
+      const {
+        data: profile,
+        error: profileError
+      } = await db
         .from("profiles")
         .select("id, full_name, role, phone")
-        .eq("id", authData.user.id)
-        .single();
+        .eq("id", userId)
+        .maybeSingle();
 
-      if (profileError || !profile) {
-        await db.auth.signOut();
+      if (profileError) {
+        console.error("Profile query error:", profileError);
 
         throw new Error(
-          "Profile nahi mila. Supabase profiles table mein User ID check karein."
+          "Supabase error: " +
+          profileError.message +
+          " | Code: " +
+          (profileError.code || "Not available")
         );
       }
 
-      // Only Super Admin allowed
+      if (!profile) {
+        console.error("Profile row not visible for User ID:", userId);
+
+        throw new Error(
+          "Profile row nahi mili. Login User ID: " + userId +
+          ". Profiles table ID aur RLS SELECT policy check karein."
+        );
+      }
+
+      console.log("Profile received:", profile);
+
+      // Step 4: Normalize role
       loginStage = "Role verification";
 
-      if (profile.role !== "super_admin") {
-        await db.auth.signOut();
+      const normalizedRole = String(profile.role || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[\s-]+/g, "_");
 
+      if (normalizedRole !== "super_admin") {
         throw new Error(
-          "Is account ko Super Admin permission nahi mili hai."
+          "Is account ka role '" + profile.role +
+          "' hai. Required role: super_admin."
         );
       }
 
-      // Open dashboard
+      // Step 5: Open dashboard
       closeLogin();
 
       await renderSuperAdminDashboard(profile);
@@ -739,6 +745,14 @@
       message.textContent =
         loginStage + ": " +
         (error.message || "Unknown error");
+
+      // Do not hide the actual error behind a generic message.
+      // Sign out so an unverified account is not left logged in.
+      try {
+        await db.auth.signOut();
+      } catch (signOutError) {
+        console.error("Sign out error:", signOutError);
+      }
 
     } finally {
       submitButton.disabled = false;
