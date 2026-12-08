@@ -29,26 +29,18 @@
     contact.href = `tel:${settings.phone}`;
   }
 
-  // =====================================
-  // 2. MOBILE MENU
-  // =====================================
-
-  const menu = document.getElementById("mobileNav");
-  const menuButton = document.getElementById("menuButton");
-
-  menuButton?.addEventListener("click", () => {
-    menu?.classList.toggle("open");
+  document.getElementById("menuButton")?.addEventListener("click", () => {
+    document.getElementById("mobileNav")?.classList.toggle("open");
   });
 
   // =====================================
-  // 3. SUPABASE CONNECTION
+  // 2. SUPABASE
   // =====================================
 
   const config = window.SUPABASE_CONFIG;
 
   if (!window.supabase || !config?.url || !config?.anonKey) {
-    console.error("Supabase configuration missing.");
-    alert("Supabase connection settings nahi mile. config.js check karein.");
+    alert("Supabase settings nahi mile. config.js check karein.");
     return;
   }
 
@@ -67,24 +59,199 @@
   window.schoolSupabase = db;
 
   // =====================================
-  // 4. NOTIFICATION
+  // 3. COMMON HELPERS
   // =====================================
 
   const notice = document.getElementById("notice");
 
-  function showNotice(text) {
+  function showNotice(message) {
     if (!notice) {
-      alert(text);
+      alert(message);
       return;
     }
 
-    notice.textContent = text;
+    notice.textContent = message;
     notice.classList.add("show");
 
-    window.setTimeout(() => {
-      notice.classList.remove("show");
-    }, 4000);
+    setTimeout(() => notice.classList.remove("show"), 4000);
   }
+
+  function normalizeRole(role) {
+    return String(role || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
+  }
+
+  function isPrincipalAdmin(role) {
+    return ["principal", "admin", "principal_admin"].includes(
+      normalizeRole(role)
+    );
+  }
+
+  function canManageStudents(role) {
+    return normalizeRole(role) === "super_admin" ||
+      isPrincipalAdmin(role);
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  function normalizePhone(phone) {
+    const digits = String(phone || "").replace(/\D/g, "");
+
+    if (digits.length === 10) return "+91" + digits;
+    if (digits.length === 12 && digits.startsWith("91")) {
+      return "+" + digits;
+    }
+
+    return null;
+  }
+
+  // =====================================
+  // 4. DESIGN
+  // =====================================
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    .school-modal-overlay {
+      position:fixed; inset:0; z-index:99999;
+      background:rgba(30,25,35,.68);
+      display:flex; align-items:center; justify-content:center;
+      padding:16px; overflow-y:auto;
+    }
+
+    .school-modal-box {
+      position:relative; width:100%; max-width:420px;
+      background:#fffaf7; color:#342b35;
+      padding:28px 23px; border-radius:19px;
+      box-shadow:0 15px 50px #0003;
+      font-family:Arial,sans-serif;
+    }
+
+    .school-modal-box h2 { text-align:center; margin:0 0 8px; }
+    .school-modal-box p { text-align:center; color:#716674; }
+    .school-modal-box label {
+      display:block; margin:15px 0 7px; font-weight:bold;
+    }
+
+    .school-modal-box input,
+    .school-modal-box select {
+      width:100%; box-sizing:border-box; padding:13px;
+      border:1px solid #ddc9d1; border-radius:9px;
+      font-size:16px; background:white;
+    }
+
+    .school-modal-box button.primary {
+      width:100%; padding:14px; margin-top:20px;
+      border:0; border-radius:10px; background:#bd7895;
+      color:white; font-size:16px; font-weight:bold; cursor:pointer;
+    }
+
+    .school-modal-box button:disabled { opacity:.6; }
+    .school-close {
+      position:absolute; right:14px; top:8px;
+      border:0; background:none; font-size:28px; cursor:pointer;
+    }
+
+    .school-message {
+      min-height:20px; font-size:13px;
+      overflow-wrap:anywhere; text-align:center;
+    }
+
+    #schoolLoginModal[hidden] { display:none; }
+
+    #schoolDashboard {
+      position:fixed; inset:0; z-index:100000;
+      background:#f6f2f5; color:#342b35;
+      font-family:Arial,sans-serif; overflow-y:auto;
+    }
+
+    .sd-top {
+      background:white; padding:15px 22px;
+      display:flex; justify-content:space-between;
+      align-items:center; gap:12px; flex-wrap:wrap;
+      box-shadow:0 2px 12px #0000000d;
+    }
+
+    .sd-brand { font-size:20px; font-weight:bold; color:#9d5275; }
+    .sd-content { max-width:1200px; margin:auto; padding:25px 18px; }
+    .sd-content h1 { font-size:26px; }
+    .sd-muted { color:#766b75; }
+
+    .sd-grid {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:14px; margin:22px 0;
+    }
+
+    .sd-card {
+      background:white; border-radius:13px; padding:18px;
+      box-shadow:0 3px 14px #00000008; min-width:0;
+    }
+
+    .sd-card strong { display:block; color:#a94e70; font-size:24px; margin-top:8px; }
+    .sd-actions {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:13px; margin:18px 0;
+    }
+
+    .sd-actions button, .sd-btn {
+      border:0; border-radius:9px; padding:13px 15px;
+      background:#a94e70; color:white; font-weight:bold;
+      cursor:pointer;
+    }
+
+    .sd-actions button { text-align:left; min-height:72px; }
+    .sd-actions small { display:block; font-weight:normal; margin-top:6px; opacity:.85; }
+    .sd-btn.secondary { background:#776b75; }
+    .sd-btn.danger { background:#b33c4b; }
+
+    .sd-form-grid {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:12px;
+    }
+
+    .sd-field label { display:block; margin-bottom:6px; font-weight:bold; font-size:14px; }
+    .sd-field input, .sd-field select {
+      width:100%; box-sizing:border-box; padding:12px;
+      border:1px solid #dfd0d8; border-radius:8px;
+      font-size:15px; background:white;
+    }
+
+    .sd-full { grid-column:1/-1; }
+    .sd-table-wrap { overflow-x:auto; }
+    .sd-table { width:100%; border-collapse:collapse; min-width:650px; }
+    .sd-table th, .sd-table td {
+      text-align:left; padding:11px; border-bottom:1px solid #eee5ea;
+      font-size:14px;
+    }
+    .sd-table th { background:#fbf5f8; color:#70455b; }
+    .sd-status { padding:12px; background:#f8edf2; border-radius:8px; margin:12px 0; overflow-wrap:anywhere; }
+    .sd-hidden { display:none !important; }
+
+    @media(max-width:700px) {
+      .sd-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .sd-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+
+    @media(max-width:480px) {
+      .sd-content { padding:17px 12px; }
+      .sd-actions { grid-template-columns:1fr; }
+      .sd-form-grid { grid-template-columns:1fr; }
+      .sd-full { grid-column:auto; }
+      .sd-top { padding:13px; }
+    }
+  `;
+
+  document.head.appendChild(style);
 
   // =====================================
   // 5. LOGIN MODAL
@@ -94,42 +261,34 @@
   modal.id = "schoolLoginModal";
 
   modal.innerHTML = `
-    <div class="school-login-overlay">
-      <div class="school-login-box">
+    <div class="school-modal-overlay">
+      <div class="school-modal-box">
 
-        <button type="button"
-          class="school-login-close"
-          aria-label="Close">×</button>
+        <button type="button" class="school-close" id="loginClose">×</button>
 
-        <h2>Super Admin Login</h2>
-        <p>Login using your email and password.</p>
+        <h2 id="loginTitle">Login</h2>
+        <p id="loginDescription">Enter your login details.</p>
 
         <form id="schoolLoginForm">
 
-          <label for="loginIdentity">Email Address</label>
-          <input
-            id="loginIdentity"
-            type="email"
-            autocomplete="username"
-            placeholder="Enter Super Admin email"
-            required
-          >
+          <div id="loginRoleWrap" class="sd-hidden">
+            <label for="loginRole">Login Type</label>
+            <select id="loginRole">
+              <option value="super_admin">Super Admin</option>
+              <option value="principal">Principal / Admin</option>
+            </select>
+          </div>
 
-          <label for="loginPassword">Password</label>
-          <input
-            id="loginPassword"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Enter password"
-            required
-          >
+          <label id="identityLabel" for="loginIdentity">Mobile Number</label>
+          <input id="loginIdentity" required autocomplete="username"
+            placeholder="Enter mobile number">
 
-          <button type="submit" id="loginSubmit">
-            Login Now
-          </button>
+          <label id="passwordLabel" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required
+            autocomplete="current-password" placeholder="Enter password">
 
-          <p id="loginMessage" role="status"></p>
-
+          <button class="primary" id="loginSubmit" type="submit">Login Now</button>
+          <div class="school-message" id="loginMessage" role="status"></div>
         </form>
       </div>
     </div>
@@ -138,480 +297,235 @@
   document.body.appendChild(modal);
   modal.hidden = true;
 
-  // =====================================
-  // 6. DESIGN
-  // =====================================
+  const loginForm = modal.querySelector("#schoolLoginForm");
+  const loginTitle = modal.querySelector("#loginTitle");
+  const loginDescription = modal.querySelector("#loginDescription");
+  const loginRoleWrap = modal.querySelector("#loginRoleWrap");
+  const loginRole = modal.querySelector("#loginRole");
+  const identityInput = modal.querySelector("#loginIdentity");
+  const passwordInput = modal.querySelector("#loginPassword");
+  const identityLabel = modal.querySelector("#identityLabel");
+  const passwordLabel = modal.querySelector("#passwordLabel");
+  const loginMessage = modal.querySelector("#loginMessage");
+  const loginSubmit = modal.querySelector("#loginSubmit");
 
-  const style = document.createElement("style");
+  let loginMode = "super_admin";
 
-  style.textContent = `
-    .school-login-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      background: rgba(30,25,35,.65);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
+  function configureLogin(mode) {
+    loginMode = mode;
+    loginMessage.textContent = "";
+    loginForm.reset();
+
+    loginRoleWrap.classList.toggle("sd-hidden", mode !== "admin");
+
+    if (mode === "super_admin" || mode === "admin") {
+      loginTitle.textContent = "Admin Login";
+      loginDescription.textContent = "Login using your account details.";
+      identityLabel.textContent = "Email / Mobile Number";
+      identityInput.placeholder = "Enter email or mobile number";
+      identityInput.type = "text";
+      passwordLabel.textContent = "Password";
     }
 
-    .school-login-box {
-      position: relative;
-      background: #fffaf7;
-      width: 100%;
-      max-width: 390px;
-      padding: 30px 24px;
-      border-radius: 20px;
-      box-shadow: 0 15px 50px rgba(0,0,0,.2);
-      color: #342b35;
-      font-family: Arial,sans-serif;
+    if (mode === "teacher") {
+      loginTitle.textContent = "Teacher Login";
+      loginDescription.textContent = "Login using mobile number and password.";
+      identityLabel.textContent = "Mobile Number";
+      identityInput.placeholder = "Enter 10-digit mobile number";
+      identityInput.type = "tel";
+      passwordLabel.textContent = "Password";
     }
 
-    .school-login-box h2 {
-      text-align: center;
-      margin: 0 0 8px;
+    if (mode === "parent") {
+      loginTitle.textContent = "Parent Login";
+      loginDescription.textContent = "Login using mobile number and PIN.";
+      identityLabel.textContent = "Mobile Number";
+      identityInput.placeholder = "Enter 10-digit mobile number";
+      identityInput.type = "tel";
+      passwordLabel.textContent = "6-digit PIN";
     }
 
-    .school-login-box p {
-      text-align: center;
-      color: #716674;
-      overflow-wrap: anywhere;
-    }
-
-    .school-login-box label {
-      display: block;
-      margin: 18px 0 7px;
-      font-weight: 600;
-    }
-
-    .school-login-box input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 13px;
-      border: 1px solid #ddc9d1;
-      border-radius: 10px;
-      font-size: 16px;
-    }
-
-    #loginSubmit {
-      width: 100%;
-      padding: 14px;
-      margin-top: 22px;
-      border: 0;
-      border-radius: 10px;
-      background: #bd7895;
-      color: white;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    #loginSubmit:disabled {
-      opacity: .6;
-      cursor: wait;
-    }
-
-    .school-login-close {
-      position: absolute;
-      right: 15px;
-      top: 10px;
-      border: 0;
-      background: none;
-      font-size: 28px;
-      cursor: pointer;
-    }
-
-    #loginMessage {
-      min-height: 20px;
-      font-size: 13px;
-    }
-
-    #schoolLoginModal[hidden] {
-      display: none;
-    }
-
-    /* SUPER ADMIN DASHBOARD */
-
-    #superAdminDashboard {
-      position: fixed;
-      inset: 0;
-      z-index: 100000;
-      background: #f6f2f5;
-      color: #342b35;
-      font-family: Arial,sans-serif;
-      overflow-y: auto;
-    }
-
-    .sa-topbar {
-      background: white;
-      padding: 16px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      box-shadow: 0 2px 12px #0000000d;
-    }
-
-    .sa-brand {
-      font-size: 20px;
-      font-weight: bold;
-      color: #9d5275;
-    }
-
-    .sa-logout {
-      border: 0;
-      background: #a94e70;
-      color: white;
-      padding: 11px 18px;
-      border-radius: 9px;
-      cursor: pointer;
-      font-weight: bold;
-    }
-
-    .sa-content {
-      max-width: 1200px;
-      margin: auto;
-      padding: 28px 20px;
-    }
-
-    .sa-welcome {
-      margin-bottom: 25px;
-    }
-
-    .sa-welcome h1 {
-      margin: 0 0 8px;
-      font-size: 28px;
-    }
-
-    .sa-welcome p {
-      color: #766b75;
-      margin: 5px 0;
-    }
-
-    .sa-stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-      margin: 25px 0 32px;
-    }
-
-    .sa-stat {
-      background: white;
-      border-radius: 15px;
-      padding: 22px;
-      box-shadow: 0 4px 16px #00000008;
-    }
-
-    .sa-stat span {
-      display: block;
-      color: #766b75;
-      font-size: 14px;
-    }
-
-    .sa-stat strong {
-      display: block;
-      margin-top: 12px;
-      font-size: 28px;
-      color: #a94e70;
-    }
-
-    .sa-section-title {
-      margin: 25px 0 16px;
-      font-size: 21px;
-    }
-
-    .sa-menu {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 15px;
-    }
-
-    .sa-menu button {
-      background: white;
-      border: 1px solid #eee1e7;
-      border-radius: 13px;
-      padding: 20px;
-      text-align: left;
-      font-size: 16px;
-      font-weight: bold;
-      color: #493541;
-      cursor: pointer;
-      min-height: 75px;
-    }
-
-    .sa-menu button:hover {
-      border-color: #bd7895;
-      background: #fff9fc;
-    }
-
-    .sa-menu small {
-      display: block;
-      color: #8a7b86;
-      font-weight: normal;
-      margin-top: 7px;
-    }
-
-    .sa-footer {
-      margin-top: 35px;
-      color: #8a7b86;
-      font-size: 13px;
-      text-align: center;
-    }
-
-    /* STUDENT MANAGEMENT */
-
-    #studentManagement {
-      position: fixed;
-      inset: 0;
-      z-index: 100001;
-      background: #f8f3f6;
-      color: #342b35;
-      font-family: Arial,sans-serif;
-      overflow-y: auto;
-      padding: 18px;
-      box-sizing: border-box;
-    }
-
-    .sm-container {
-      max-width: 1150px;
-      margin: auto;
-    }
-
-    .sm-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 22px;
-    }
-
-    .sm-header h1 {
-      margin: 0;
-      font-size: 25px;
-    }
-
-    .sm-button {
-      border: 0;
-      border-radius: 9px;
-      padding: 11px 16px;
-      cursor: pointer;
-      font-weight: bold;
-      background: #a94e70;
-      color: white;
-    }
-
-    .sm-button.secondary {
-      background: #776b75;
-    }
-
-    .sm-button.danger {
-      background: #b33c4b;
-    }
-
-    .sm-card {
-      background: white;
-      padding: 20px;
-      border-radius: 14px;
-      margin-bottom: 18px;
-      box-shadow: 0 3px 14px #00000008;
-    }
-
-    .sm-tools {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 12px;
-    }
-
-    .sm-input,
-    .sm-select {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 12px;
-      border: 1px solid #dfd0d8;
-      border-radius: 8px;
-      background: white;
-      font-size: 15px;
-      color: #342b35;
-    }
-
-    .sm-form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .sm-field label {
-      display: block;
-      margin-bottom: 7px;
-      font-weight: bold;
-      font-size: 14px;
-    }
-
-    .sm-field.full {
-      grid-column: 1 / -1;
-    }
-
-    .sm-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 16px;
-    }
-
-    .sm-table-wrap {
-      overflow-x: auto;
-    }
-
-    .sm-table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 750px;
-    }
-
-    .sm-table th,
-    .sm-table td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #eee5ea;
-      font-size: 14px;
-    }
-
-    .sm-table th {
-      background: #fbf5f8;
-      color: #70455b;
-    }
-
-    .sm-table td button {
-      margin: 2px;
-    }
-
-    .sm-status {
-      padding: 12px;
-      border-radius: 8px;
-      background: #f8edf2;
-      margin: 12px 0;
-      overflow-wrap: anywhere;
-    }
-
-    .sm-empty {
-      text-align: center;
-      padding: 25px;
-      color: #807580;
-    }
-
-    @media(max-width:750px) {
-      .sa-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .sa-menu {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .sa-topbar {
-        padding: 14px;
-      }
-
-      .sa-content {
-        padding: 22px 14px;
-      }
-
-      .sm-tools {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media(max-width:480px) {
-      .sa-menu {
-        grid-template-columns: 1fr;
-      }
-
-      .sa-welcome h1 {
-        font-size: 23px;
-      }
-
-      .sm-form-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .sm-field.full {
-        grid-column: auto;
-      }
-
-      #studentManagement {
-        padding: 12px;
-      }
-    }
-  `;
-
-  document.head.appendChild(style);
-
-  // =====================================
-  // 7. LOGIN ELEMENTS AND CARD CLICK
-  // =====================================
-
-  const overlay = modal.querySelector(".school-login-overlay");
-  const closeButton = modal.querySelector(".school-login-close");
-  const form = document.getElementById("schoolLoginForm");
-  const identityInput = document.getElementById("loginIdentity");
-  const passwordInput = document.getElementById("loginPassword");
-  const submitButton = document.getElementById("loginSubmit");
-  const message = document.getElementById("loginMessage");
-
-  function openLogin() {
     modal.hidden = false;
-    message.textContent = "";
-    form.reset();
     identityInput.focus();
+  }
+
+  function openLogin(mode) {
+    configureLogin(mode);
   }
 
   function closeLogin() {
     modal.hidden = true;
-    form.reset();
-    message.textContent = "";
+    loginForm.reset();
+    loginMessage.textContent = "";
   }
 
-  // IMPORTANT: LOGIN CARDS CLICK HANDLER
+  modal.querySelector("#loginClose").addEventListener("click", closeLogin);
+
+  modal.querySelector(".school-modal-overlay").addEventListener("click", e => {
+    if (e.target === e.currentTarget) closeLogin();
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !modal.hidden) closeLogin();
+  });
+
+  loginRole.addEventListener("change", () => {
+    loginMessage.textContent = "";
+    identityInput.value = "";
+    passwordInput.value = "";
+
+    if (loginRole.value === "super_admin") {
+      identityLabel.textContent = "Email Address";
+      identityInput.placeholder = "Enter Super Admin email";
+    } else {
+      identityLabel.textContent = "Mobile Number";
+      identityInput.placeholder = "Enter mobile number";
+    }
+  });
+
   document.querySelectorAll(".login-card").forEach(card => {
     card.addEventListener("click", event => {
       event.preventDefault();
 
-      const role = card.dataset.login;
+      const type = card.dataset.login;
 
-      if (role === "admin") {
-        openLogin();
-      } else if (role === "parents") {
-        showNotice("Parent Login abhi activate nahi hua hai.");
-      } else if (role === "teacher") {
-        showNotice("Teacher Login abhi activate nahi hua hai.");
-      }
+      if (type === "admin") openLogin("admin");
+      if (type === "teacher") openLogin("teacher");
+      if (type === "parents") openLogin("parent");
     });
   });
 
-  closeButton.addEventListener("click", closeLogin);
+  // =====================================
+  // 6. AUTHENTICATION
+  // =====================================
 
-  overlay.addEventListener("click", event => {
-    if (event.target === overlay) closeLogin();
-  });
+  async function getMyProfile() {
+    const { data: authData, error: authError } = await db.auth.getUser();
 
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !modal.hidden) closeLogin();
+    if (authError || !authData?.user) {
+      throw new Error("Login session verify nahi hua.");
+    }
+
+    const { data: profile, error } = await db
+      .from("profiles")
+      .select("id, full_name, role, phone")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!profile) throw new Error("User profile nahi mili.");
+
+    return profile;
+  }
+
+  async function mobileLogin(phone, password) {
+    const cleanPhone = normalizePhone(phone);
+
+    if (!cleanPhone) {
+      throw new Error("Sahi 10-digit mobile number dalein.");
+    }
+
+    const { data, error } = await db.functions.invoke("mobile-login", {
+      body: { phone: cleanPhone, password }
+    });
+
+    if (error) {
+      throw new Error(
+        data?.error || error.message || "Mobile login failed."
+      );
+    }
+
+    if (!data?.access_token || !data?.refresh_token) {
+      throw new Error(data?.error || "Login token nahi mila.");
+    }
+
+    const { error: sessionError } = await db.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token
+    });
+
+    if (sessionError) throw new Error(sessionError.message);
+
+    return await getMyProfile();
+  }
+
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const identity = identityInput.value.trim();
+    const password = passwordInput.value;
+
+    if (!identity || !password) {
+      loginMessage.textContent = "Dono details bharna zaroori hai.";
+      return;
+    }
+
+    loginSubmit.disabled = true;
+    loginSubmit.textContent = "Please wait...";
+    loginMessage.textContent = "Login check ho raha hai...";
+
+    try {
+      let profile;
+
+      if (loginMode === "super_admin" ||
+          (loginMode === "admin" && loginRole.value === "super_admin")) {
+
+        const { error } = await db.auth.signInWithPassword({
+          email: identity,
+          password
+        });
+
+        if (error) throw new Error(error.message);
+        profile = await getMyProfile();
+
+        if (normalizeRole(profile.role) !== "super_admin") {
+          throw new Error("Ye account Super Admin nahi hai.");
+        }
+
+      } else {
+        profile = await mobileLogin(identity, password);
+
+        const role = normalizeRole(profile.role);
+
+        if (loginMode === "teacher" && role !== "teacher") {
+          throw new Error("Ye Teacher account nahi hai.");
+        }
+
+        if (loginMode === "parent" && role !== "parent") {
+          throw new Error("Ye Parent account nahi hai.");
+        }
+
+        if (loginMode === "admin" && !isPrincipalAdmin(role)) {
+          throw new Error("Ye Principal/Admin account nahi hai.");
+        }
+      }
+
+      closeLogin();
+      await renderDashboard(profile);
+
+    } catch (error) {
+      console.error("Login error:", error);
+      loginMessage.textContent = error.message || "Login nahi ho paya.";
+
+      await db.auth.signOut();
+
+    } finally {
+      loginSubmit.disabled = false;
+      loginSubmit.textContent = "Login Now";
+    }
   });
 
   // =====================================
-  // 8. DASHBOARD COUNTS
+  // 7. DASHBOARD COUNTS
   // =====================================
 
   async function getCount(table, column, value) {
-    let query = db
-      .from(table)
-      .select("*", { count: "exact", head: true });
+    let query = db.from(table).select("*", {
+      count: "exact",
+      head: true
+    });
 
-    if (column && value) {
-      query = query.eq(column, value);
-    }
+    if (column && value) query = query.eq(column, value);
 
     const { count, error } = await query;
 
@@ -624,10 +538,10 @@
   }
 
   // =====================================
-  // 9. STUDENTS MANAGEMENT
+  // 8. DASHBOARD
   // =====================================
 
-  let studentPanel = null;
+  let dashboard = null;
   let studentRows = [];
   let editingStudentId = null;
 
@@ -637,409 +551,559 @@
     "6", "7", "8", "9", "10"
   ];
 
-  function makeStudentField(label, id, type = "text", required = true) {
-    return `
-      <div class="sm-field">
-        <label for="${id}">${label}</label>
-        <input
-          class="sm-input"
-          id="${id}"
-          type="${type}"
-          ${required ? "required" : ""}
-        >
-      </div>
+  async function renderDashboard(profile) {
+    document.getElementById("schoolDashboard")?.remove();
+
+    const role = normalizeRole(profile.role);
+    const isSA = role === "super_admin";
+    const isAdmin = isPrincipalAdmin(role);
+    const isTeacher = role === "teacher";
+    const isParent = role === "parent";
+
+    dashboard = document.createElement("div");
+    dashboard.id = "schoolDashboard";
+
+    const roleName = isSA ? "Super Admin" :
+      isAdmin ? "Principal / Admin" :
+      isTeacher ? "Teacher" : "Parent";
+
+    dashboard.innerHTML = `
+      <header class="sd-top">
+        <div class="sd-brand" id="sdSchoolName"></div>
+        <button class="sd-btn" id="sdLogout">Logout</button>
+      </header>
+
+      <main class="sd-content">
+        <h1>${roleName} Dashboard</h1>
+        <p class="sd-muted" id="sdWelcome"></p>
+
+        <section id="sdStats" class="sd-grid"></section>
+
+        <section id="sdMenu" class="sd-actions"></section>
+
+        <section id="sdWorkArea"></section>
+
+        <p class="sd-muted" style="text-align:center;margin-top:35px">
+          School Management System
+        </p>
+      </main>
     `;
+
+    document.body.appendChild(dashboard);
+
+    dashboard.querySelector("#sdSchoolName").textContent =
+      settings.name || "School Management";
+
+    dashboard.querySelector("#sdWelcome").textContent =
+      "Welcome, " + (profile.full_name || roleName);
+
+    const stats = dashboard.querySelector("#sdStats");
+    const menu = dashboard.querySelector("#sdMenu");
+
+    function addStat(label, value) {
+      const card = document.createElement("div");
+      card.className = "sd-card";
+
+      const span = document.createElement("span");
+      span.textContent = label;
+
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+
+      card.append(span, strong);
+      stats.appendChild(card);
+    }
+
+    function addMenu(label, description, callback) {
+      const button = document.createElement("button");
+      button.innerHTML =
+        `${escapeHTML(label)}<small>${escapeHTML(description)}</small>`;
+      button.addEventListener("click", callback);
+      menu.appendChild(button);
+    }
+
+    if (isSA) {
+      const [students, teachers, parents, admissions] =
+        await Promise.all([
+          getCount("students"),
+          getCount("profiles", "role", "teacher"),
+          getCount("profiles", "role", "parent"),
+          getCount("admissions", "status", "pending")
+        ]);
+
+      addStat("Total Students", String(students));
+      addStat("Total Teachers", String(teachers));
+      addStat("Total Parents", String(parents));
+      addStat("Pending Admissions", String(admissions));
+
+      addMenu("Create User Account", "Teacher, Parent, Principal/Admin", showCreateAccount);
+      addMenu("Students", "Add, edit and manage students", showStudents);
+      addMenu("Refresh Dashboard", "Update dashboard counts", () => renderDashboard(profile));
+
+    } else if (isAdmin) {
+      const students = await getCount("students");
+      addStat("Total Students", String(students));
+      addStat("Your Role", "Principal / Admin");
+
+      addMenu("Students", "Add, edit and manage students", showStudents);
+      addMenu("Attendance", "Attendance module will be activated next", () =>
+        showWorkMessage("Attendance module abhi activate hona baaki hai."));
+      addMenu("Fees", "Fee management module", () =>
+        showWorkMessage("Fees module abhi activate hona baaki hai."));
+      addMenu("Results", "Student results module", () =>
+        showWorkMessage("Results module abhi activate hona baaki hai."));
+      addMenu("Notices", "School notices module", () =>
+        showWorkMessage("Notices module abhi activate hona baaki hai."));
+
+    } else if (isTeacher) {
+      addStat("Your Role", "Teacher");
+      addMenu("My Students", "Students in your assigned classes", showTeacherStudents);
+      addMenu("Attendance", "Attendance module will be activated next", () =>
+        showWorkMessage("Attendance module abhi activate hona baaki hai."));
+      addMenu("Results", "Results module", () =>
+        showWorkMessage("Results module abhi activate hona baaki hai."));
+
+    } else if (isParent) {
+      addStat("Your Role", "Parent");
+      addMenu("My Child / Children", "View linked student records", showParentChildren);
+    } else {
+      throw new Error("Is account ka role allowed nahi hai.");
+    }
+
+    dashboard.querySelector("#sdLogout").addEventListener("click", async () => {
+      const { error } = await db.auth.signOut();
+
+      if (error) {
+        showNotice("Logout error: " + error.message);
+        return;
+      }
+
+      dashboard.remove();
+      dashboard = null;
+      showNotice("Logout successful.");
+    });
   }
 
-  function createStudentPanel() {
-    studentPanel?.remove();
+  function showWorkMessage(message) {
+    const area = dashboard.querySelector("#sdWorkArea");
+    area.replaceChildren();
 
-    studentPanel = document.createElement("div");
-    studentPanel.id = "studentManagement";
+    const card = document.createElement("div");
+    card.className = "sd-card";
+    card.textContent = message;
+    area.appendChild(card);
+  }
 
-    studentPanel.innerHTML = `
-      <div class="sm-container">
+  // =====================================
+  // 9. CREATE USER ACCOUNTS
+  // =====================================
 
-        <div class="sm-header">
-          <h1>Students Management</h1>
+  function showCreateAccount() {
+    const area = dashboard.querySelector("#sdWorkArea");
 
-          <div class="sm-actions">
-            <button class="sm-button secondary" id="smBack">
-              Back to Dashboard
-            </button>
-            <button class="sm-button" id="smAddNew">
-              + Add Student
-            </button>
-          </div>
-        </div>
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>Create New Account</h2>
+        <p class="sd-muted">
+          Super Admin can create Principal/Admin, Teacher and Parent accounts.
+        </p>
 
-        <section class="sm-card" id="smFormCard" hidden>
-          <h2 id="smFormHeading">Add New Student</h2>
+        <form id="createAccountForm">
+          <div class="sd-form-grid">
 
-          <form id="smStudentForm">
-            <div class="sm-form-grid">
-
-              ${makeStudentField("Admission Number", "smAdmission")}
-              ${makeStudentField("Student Full Name", "smName")}
-
-              <div class="sm-field">
-                <label for="smClass">Class</label>
-                <select class="sm-select" id="smClass" required>
-                  <option value="">Select Class</option>
-                  ${classOptions.map(c =>
-                    `<option value="${c}">${c}</option>`
-                  ).join("")}
-                </select>
-              </div>
-
-              ${makeStudentField("Section", "smSection")}
-              ${makeStudentField("Academic Session", "smSession")}
-              ${makeStudentField("Date of Birth", "smDob", "date", false)}
-
+            <div class="sd-field">
+              <label for="newFullName">Full Name</label>
+              <input id="newFullName" required maxlength="100">
             </div>
 
-            <div class="sm-actions">
-              <button type="submit" class="sm-button" id="smSave">
-                Save Student
-              </button>
-
-              <button type="button" class="sm-button secondary" id="smCancel">
-                Cancel
-              </button>
+            <div class="sd-field">
+              <label for="newPhone">Mobile Number</label>
+              <input id="newPhone" type="tel" required
+                inputmode="numeric" maxlength="13"
+                placeholder="10-digit mobile number">
             </div>
 
-            <div class="sm-status" id="smFormStatus" hidden></div>
-          </form>
-        </section>
+            <div class="sd-field">
+              <label for="newRole">Account Type</label>
+              <select id="newRole" required>
+                <option value="principal">Principal / Admin</option>
+                <option value="teacher">Teacher</option>
+                <option value="parent">Parent</option>
+              </select>
+            </div>
 
-        <section class="sm-card">
-          <h2>Student Records</h2>
+            <div class="sd-field">
+              <label for="newPassword">Password / PIN</label>
+              <input id="newPassword" type="password" required
+                minlength="6" autocomplete="new-password">
+            </div>
 
-          <div class="sm-tools">
-            <input
-              class="sm-input"
-              id="smSearch"
-              type="search"
-              placeholder="Search by name or admission number..."
-            >
-
-            <select class="sm-select" id="smFilter">
-              <option value="">All Classes</option>
-              ${classOptions.map(c =>
-                `<option value="${c}">${c}</option>`
-              ).join("")}
-            </select>
           </div>
 
-          <div class="sm-status" id="smListStatus">
-            Loading students...
-          </div>
+          <p class="sd-muted" id="newAccountHint">
+            Password kam se kam 6 characters ka hona chahiye.
+          </p>
 
-          <div class="sm-table-wrap">
-            <table class="sm-table">
-              <thead>
-                <tr>
-                  <th>Admission No.</th>
-                  <th>Student Name</th>
-                  <th>Class</th>
-                  <th>Section</th>
-                  <th>Session</th>
-                  <th>Date of Birth</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="smTableBody"></tbody>
-            </table>
-          </div>
-        </section>
+          <button class="sd-btn" id="createAccountButton" type="submit">
+            Create Account
+          </button>
 
+          <div class="sd-status" id="createAccountStatus" hidden></div>
+        </form>
       </div>
     `;
 
-    document.body.appendChild(studentPanel);
+    const roleSelect = area.querySelector("#newRole");
+    const passwordInput = area.querySelector("#newPassword");
+    const hint = area.querySelector("#newAccountHint");
 
-    studentPanel.querySelector("#smBack").addEventListener("click", () => {
-      studentPanel.remove();
-      studentPanel = null;
+    roleSelect.addEventListener("change", () => {
+      if (roleSelect.value === "parent") {
+        passwordInput.inputMode = "numeric";
+        passwordInput.placeholder = "At least 6 digit PIN";
+        hint.textContent = "Parent PIN kam se kam 6 digits ka hona chahiye.";
+      } else {
+        passwordInput.inputMode = "text";
+        passwordInput.placeholder = "At least 6 characters";
+        hint.textContent = "Password kam se kam 6 characters ka hona chahiye.";
+      }
     });
 
-    studentPanel.querySelector("#smAddNew").addEventListener("click", () => {
-      resetStudentForm();
-      studentPanel.querySelector("#smFormCard").hidden = false;
-    });
-
-    studentPanel.querySelector("#smCancel").addEventListener("click", () => {
-      resetStudentForm();
-      studentPanel.querySelector("#smFormCard").hidden = true;
-    });
-
-    studentPanel.querySelector("#smSearch").addEventListener(
-      "input",
-      renderStudentRows
-    );
-
-    studentPanel.querySelector("#smFilter").addEventListener(
-      "change",
-      renderStudentRows
-    );
-
-    studentPanel.querySelector("#smStudentForm").addEventListener(
+    area.querySelector("#createAccountForm").addEventListener(
       "submit",
-      saveStudent
+      async event => {
+        event.preventDefault();
+
+        const full_name = area.querySelector("#newFullName").value.trim();
+        const phone = area.querySelector("#newPhone").value.trim();
+        const role = roleSelect.value;
+        const password = passwordInput.value;
+        const status = area.querySelector("#createAccountStatus");
+        const button = area.querySelector("#createAccountButton");
+
+        if (!normalizePhone(phone)) {
+          status.hidden = false;
+          status.textContent = "Sahi 10-digit mobile number dalein.";
+          return;
+        }
+
+        if (password.length < 6) {
+          status.hidden = false;
+          status.textContent = "Password/PIN minimum 6 characters ka hona chahiye.";
+          return;
+        }
+
+        if (role === "parent" && !/^\d{6,}$/.test(password)) {
+          status.hidden = false;
+          status.textContent = "Parent PIN mein kam se kam 6 digits hone chahiye.";
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Creating...";
+        status.hidden = false;
+        status.textContent = "Account create ho raha hai...";
+
+        try {
+          const { data, error } = await db.functions.invoke(
+            "manage-school-user",
+            {
+              body: { full_name, phone, role, password }
+            }
+          );
+
+          if (error) {
+            throw new Error(data?.error || error.message);
+          }
+
+          if (!data?.success) {
+            throw new Error(data?.error || "Account create nahi hua.");
+          }
+
+          status.textContent =
+            "Account successfully create ho gaya. Mobile: " +
+            data.user.phone + " | Role: " + data.user.role;
+
+          area.querySelector("#createAccountForm").reset();
+          showNotice("New account successfully created.");
+
+        } catch (error) {
+          console.error("Create account error:", error);
+          status.textContent = "Error: " + error.message;
+
+        } finally {
+          button.disabled = false;
+          button.textContent = "Create Account";
+        }
+      }
     );
+  }
+
+  // =====================================
+  // 10. STUDENT MANAGEMENT
+  // =====================================
+
+  function showStudents() {
+    if (!canManageStudents(currentProfile.role)) {
+      showNotice("Aapko student management ki permission nahi hai.");
+      return;
+    }
+
+    const area = dashboard.querySelector("#sdWorkArea");
+
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>Students Management</h2>
+
+        <form id="studentForm">
+          <div class="sd-form-grid">
+
+            <div class="sd-field">
+              <label>Admission Number</label>
+              <input id="studentAdmission" required>
+            </div>
+
+            <div class="sd-field">
+              <label>Student Full Name</label>
+              <input id="studentName" required>
+            </div>
+
+            <div class="sd-field">
+              <label>Class</label>
+              <select id="studentClass" required>
+                <option value="">Select Class</option>
+                ${classOptions.map(c =>
+                  `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`
+                ).join("")}
+              </select>
+            </div>
+
+            <div class="sd-field">
+              <label>Section</label>
+              <input id="studentSection" required>
+            </div>
+
+            <div class="sd-field">
+              <label>Academic Session</label>
+              <input id="studentSession" required value="${escapeHTML(settings.academicSession || "2026-2027")}">
+            </div>
+
+            <div class="sd-field">
+              <label>Date of Birth</label>
+              <input id="studentDob" type="date">
+            </div>
+
+          </div>
+
+          <button class="sd-btn" type="submit" id="studentSave">
+            Save Student
+          </button>
+          <button class="sd-btn secondary" type="button" id="studentCancel">
+            Clear
+          </button>
+          <div class="sd-status" id="studentStatus" hidden></div>
+        </form>
+      </div>
+
+      <div class="sd-card">
+        <h2>Student Records</h2>
+        <input id="studentSearch" placeholder="Search student..."
+          style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:8px">
+
+        <div class="sd-status" id="studentListStatus">Loading students...</div>
+
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th>Admission No.</th><th>Name</th><th>Class</th>
+                <th>Section</th><th>Session</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    editingStudentId = null;
+
+    area.querySelector("#studentCancel").addEventListener("click", () => {
+      area.querySelector("#studentForm").reset();
+      editingStudentId = null;
+      area.querySelector("#studentSave").textContent = "Save Student";
+    });
+
+    area.querySelector("#studentSearch").addEventListener("input", renderStudents);
+
+    area.querySelector("#studentForm").addEventListener("submit", saveStudent);
 
     loadStudents();
   }
 
-  function resetStudentForm() {
-    const studentForm = studentPanel.querySelector("#smStudentForm");
-    studentForm.reset();
-
-    editingStudentId = null;
-
-    studentPanel.querySelector("#smFormHeading").textContent =
-      "Add New Student";
-
-    studentPanel.querySelector("#smSave").textContent =
-      "Save Student";
-
-    studentPanel.querySelector("#smFormStatus").hidden = true;
-
-    studentPanel.querySelector("#smSession").value =
-      settings.academicSession || "2026-2027";
-  }
+  let currentProfile = null;
 
   async function loadStudents() {
-    if (!studentPanel) return;
+    if (!dashboard) return;
 
-    const status = studentPanel.querySelector("#smListStatus");
-    const tbody = studentPanel.querySelector("#smTableBody");
-
-    status.hidden = false;
+    const status = dashboard.querySelector("#studentListStatus");
     status.textContent = "Loading students...";
-    tbody.replaceChildren();
 
     const { data, error } = await db
       .from("students")
-      .select(
-        "id, admission_number, full_name, class_name, section, academic_session, date_of_birth"
-      )
-      .order("full_name", { ascending: true });
-
-    if (!studentPanel) return;
+      .select("id, admission_number, full_name, class_name, section, academic_session, date_of_birth")
+      .order("full_name");
 
     if (error) {
-      console.error("Load students error:", error);
       status.textContent = "Students load nahi hue: " + error.message;
       return;
     }
 
     studentRows = data || [];
     status.textContent = "Total students: " + studentRows.length;
-
-    renderStudentRows();
+    renderStudents();
   }
 
-  function renderStudentRows() {
-    if (!studentPanel) return;
+  function renderStudents() {
+    if (!dashboard) return;
 
-    const tbody = studentPanel.querySelector("#smTableBody");
-    const search = studentPanel.querySelector("#smSearch").value
-      .trim()
-      .toLowerCase();
+    const body = dashboard.querySelector("#studentTableBody");
+    if (!body) return;
 
-    const selectedClass =
-      studentPanel.querySelector("#smFilter").value;
+    body.replaceChildren();
 
-    tbody.replaceChildren();
+    const search = dashboard.querySelector("#studentSearch").value
+      .trim().toLowerCase();
 
-    const filtered = studentRows.filter(student => {
-      const matchesSearch =
-        String(student.full_name || "").toLowerCase().includes(search) ||
-        String(student.admission_number || "").toLowerCase().includes(search);
-
-      const matchesClass =
-        !selectedClass || student.class_name === selectedClass;
-
-      return matchesSearch && matchesClass;
-    });
+    const filtered = studentRows.filter(student =>
+      [
+        student.full_name,
+        student.admission_number,
+        student.class_name
+      ].some(value => String(value || "").toLowerCase().includes(search))
+    );
 
     if (!filtered.length) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-
-      cell.colSpan = 7;
-      cell.className = "sm-empty";
+      const row = body.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = 6;
       cell.textContent = "Koi student record nahi mila.";
-
-      row.appendChild(cell);
-      tbody.appendChild(row);
       return;
     }
 
     filtered.forEach(student => {
-      const row = document.createElement("tr");
+      const row = body.insertRow();
 
-      const values = [
+      [
         student.admission_number,
         student.full_name,
         student.class_name,
         student.section,
-        student.academic_session,
-        student.date_of_birth
-      ];
-
-      values.forEach(value => {
-        const cell = document.createElement("td");
-        cell.textContent = value || "—";
-        row.appendChild(cell);
+        student.academic_session
+      ].forEach(value => {
+        row.insertCell().textContent = value || "—";
       });
 
-      const actionCell = document.createElement("td");
+      const actions = row.insertCell();
 
-      const editButton = document.createElement("button");
-      editButton.className = "sm-button";
-      editButton.textContent = "Edit";
-      editButton.addEventListener("click", () => editStudent(student));
+      const edit = document.createElement("button");
+      edit.className = "sd-btn";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => editStudent(student));
 
-      const deleteButton = document.createElement("button");
-      deleteButton.className = "sm-button danger";
-      deleteButton.textContent = "Delete";
-      deleteButton.addEventListener("click", () => deleteStudent(student));
+      const del = document.createElement("button");
+      del.className = "sd-btn danger";
+      del.textContent = "Delete";
+      del.style.marginLeft = "5px";
+      del.addEventListener("click", () => deleteStudent(student));
 
-      actionCell.append(editButton, deleteButton);
-      row.appendChild(actionCell);
-      tbody.appendChild(row);
+      actions.append(edit, del);
     });
   }
 
   async function saveStudent(event) {
     event.preventDefault();
 
-    const formStatus = studentPanel.querySelector("#smFormStatus");
-    const saveButton = studentPanel.querySelector("#smSave");
-    const wasEditing = Boolean(editingStudentId);
-    const currentEditingId = editingStudentId;
+    const area = dashboard.querySelector("#sdWorkArea");
+    const status = area.querySelector("#studentStatus");
+    const button = area.querySelector("#studentSave");
 
     const student = {
-      admission_number: studentPanel.querySelector("#smAdmission").value.trim(),
-      full_name: studentPanel.querySelector("#smName").value.trim(),
-      class_name: studentPanel.querySelector("#smClass").value,
-      section: studentPanel.querySelector("#smSection").value.trim(),
-      academic_session: studentPanel.querySelector("#smSession").value.trim(),
-      date_of_birth: studentPanel.querySelector("#smDob").value || null
+      admission_number: area.querySelector("#studentAdmission").value.trim(),
+      full_name: area.querySelector("#studentName").value.trim(),
+      class_name: area.querySelector("#studentClass").value,
+      section: area.querySelector("#studentSection").value.trim(),
+      academic_session: area.querySelector("#studentSession").value.trim(),
+      date_of_birth: area.querySelector("#studentDob").value || null
     };
 
-    if (
-      !student.admission_number ||
-      !student.full_name ||
-      !student.class_name ||
-      !student.section ||
-      !student.academic_session
-    ) {
-      formStatus.hidden = false;
-      formStatus.textContent = "Sabhi zaroori details bhariye.";
+    if (!student.admission_number || !student.full_name ||
+        !student.class_name || !student.section ||
+        !student.academic_session) {
+      status.hidden = false;
+      status.textContent = "Sabhi zaroori details bhariye.";
       return;
     }
 
-    saveButton.disabled = true;
-    saveButton.textContent = "Saving...";
-    formStatus.hidden = false;
-    formStatus.textContent = "Please wait...";
+    button.disabled = true;
+    button.textContent = "Saving...";
 
     try {
       let result;
 
-      if (wasEditing) {
-        result = await db
-          .from("students")
-          .update(student)
-          .eq("id", currentEditingId);
+      if (editingStudentId) {
+        result = await db.from("students")
+          .update(student).eq("id", editingStudentId);
       } else {
-        result = await db
-          .from("students")
-          .insert(student);
+        result = await db.from("students").insert(student);
       }
 
       if (result.error) throw result.error;
 
-      resetStudentForm();
-      studentPanel.querySelector("#smFormCard").hidden = true;
+      editingStudentId = null;
+      area.querySelector("#studentForm").reset();
+      area.querySelector("#studentSession").value =
+        settings.academicSession || "2026-2027";
 
+      button.textContent = "Save Student";
       await loadStudents();
-
-      showNotice(
-        wasEditing
-          ? "Student updated successfully."
-          : "New student added successfully."
-      );
+      showNotice("Student record save ho gaya.");
 
     } catch (error) {
-      console.error("Save student error:", error);
-      formStatus.hidden = false;
-      formStatus.textContent =
-        "Save nahi hua: " + (error.message || "Unknown error");
+      status.hidden = false;
+      status.textContent = "Save nahi hua: " + error.message;
 
     } finally {
-      if (studentPanel) {
-        saveButton.disabled = false;
-        saveButton.textContent = editingStudentId
-          ? "Update Student"
-          : "Save Student";
-      }
+      button.disabled = false;
+      if (dashboard) button.textContent =
+        editingStudentId ? "Update Student" : "Save Student";
     }
   }
 
   function editStudent(student) {
+    const area = dashboard.querySelector("#sdWorkArea");
     editingStudentId = student.id;
 
-    studentPanel.querySelector("#smFormCard").hidden = false;
-    studentPanel.querySelector("#smFormHeading").textContent =
-      "Edit Student Details";
+    area.querySelector("#studentAdmission").value = student.admission_number || "";
+    area.querySelector("#studentName").value = student.full_name || "";
+    area.querySelector("#studentClass").value = student.class_name || "";
+    area.querySelector("#studentSection").value = student.section || "";
+    area.querySelector("#studentSession").value = student.academic_session || "";
+    area.querySelector("#studentDob").value = student.date_of_birth || "";
+    area.querySelector("#studentSave").textContent = "Update Student";
 
-    studentPanel.querySelector("#smAdmission").value =
-      student.admission_number || "";
-
-    studentPanel.querySelector("#smName").value =
-      student.full_name || "";
-
-    studentPanel.querySelector("#smClass").value =
-      student.class_name || "";
-
-    studentPanel.querySelector("#smSection").value =
-      student.section || "";
-
-    studentPanel.querySelector("#smSession").value =
-      student.academic_session || "";
-
-    studentPanel.querySelector("#smDob").value =
-      student.date_of_birth || "";
-
-    studentPanel.querySelector("#smSave").textContent =
-      "Update Student";
-
-    studentPanel.querySelector("#smFormStatus").hidden = true;
-
-    studentPanel.querySelector("#smFormCard").scrollIntoView({
-      behavior: "smooth"
-    });
+    area.querySelector("#studentForm").scrollIntoView({ behavior: "smooth" });
   }
 
   async function deleteStudent(student) {
-    const confirmed = window.confirm(
-      "Kya aap " + student.full_name +
-      " ka student record delete karna chahte hain?"
-    );
+    if (!confirm("Kya " + student.full_name + " ka record delete karna hai?")) {
+      return;
+    }
 
-    if (!confirmed) return;
-
-    const { error } = await db
-      .from("students")
-      .delete()
-      .eq("id", student.id);
+    const { error } = await db.from("students")
+      .delete().eq("id", student.id);
 
     if (error) {
-      console.error("Delete student error:", error);
       showNotice("Delete nahi hua: " + error.message);
       return;
     }
@@ -1049,266 +1113,163 @@
   }
 
   // =====================================
-  // 10. SUPER ADMIN DASHBOARD
+  // 11. TEACHER: ASSIGNED STUDENTS
   // =====================================
 
-  async function renderSuperAdminDashboard(profile) {
-    document.getElementById("superAdminDashboard")?.remove();
-
-    const dashboard = document.createElement("div");
-    dashboard.id = "superAdminDashboard";
-
-    dashboard.innerHTML = `
-      <header class="sa-topbar">
-        <div class="sa-brand" id="saSchoolName"></div>
-        <button class="sa-logout" id="saLogout">Logout</button>
-      </header>
-
-      <main class="sa-content">
-
-        <section class="sa-welcome">
-          <h1>Super Admin Panel</h1>
-          <p id="saWelcomeName"></p>
-          <p>School Management Control Center</p>
-        </section>
-
-        <h2 class="sa-section-title">Dashboard Overview</h2>
-
-        <section class="sa-stats">
-          <div class="sa-stat">
-            <span>Total Students</span>
-            <strong id="saStudentCount">...</strong>
-          </div>
-
-          <div class="sa-stat">
-            <span>Total Teachers</span>
-            <strong id="saTeacherCount">...</strong>
-          </div>
-
-          <div class="sa-stat">
-            <span>Total Parents</span>
-            <strong id="saParentCount">...</strong>
-          </div>
-
-          <div class="sa-stat">
-            <span>Admission Requests</span>
-            <strong id="saAdmissionCount">...</strong>
-          </div>
-        </section>
-
-        <h2 class="sa-section-title">School Management</h2>
-
-        <section class="sa-menu">
-          <button data-section="Students">
-            Students
-            <small>Add, edit, search and manage students</small>
-          </button>
-
-          <button data-section="Teachers">
-            Teachers
-            <small>Teacher accounts and details</small>
-          </button>
-
-          <button data-section="Parents">
-            Parents
-            <small>Parent accounts and access</small>
-          </button>
-
-          <button data-section="Attendance">
-            Attendance
-            <small>Daily attendance records</small>
-          </button>
-
-          <button data-section="Fees">
-            Fees Management
-            <small>Fee records and payments</small>
-          </button>
-
-          <button data-section="Results">
-            Results & Report Cards
-            <small>Marks, grades and reports</small>
-          </button>
-
-          <button data-section="Notices">
-            Notices
-            <small>School announcements</small>
-          </button>
-
-          <button data-section="School Settings">
-            School Settings
-            <small>School name and session</small>
-          </button>
-
-          <button data-section="PDF Backup">
-            PDF Backup
-            <small>School data backup</small>
-          </button>
-        </section>
-
-        <div class="sa-footer">
-          Super Admin Access · School Management System
+  async function showTeacherStudents() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>My Assigned Students</h2>
+        <div class="sd-status" id="teacherStudentStatus">Loading...</div>
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead><tr><th>Name</th><th>Class</th><th>Section</th></tr></thead>
+            <tbody id="teacherStudentBody"></tbody>
+          </table>
         </div>
-
-      </main>
+      </div>
     `;
 
-    document.body.appendChild(dashboard);
+    const status = area.querySelector("#teacherStudentStatus");
+    const body = area.querySelector("#teacherStudentBody");
 
-    dashboard.querySelector("#saSchoolName").textContent =
-      settings.name || "School Management";
+    const { data: assignments, error: assignmentError } = await db
+      .from("teacher_class_assignments")
+      .select("class_name, section")
+      .eq("teacher_id", currentProfile.id);
 
-    dashboard.querySelector("#saWelcomeName").textContent =
-      "Welcome, " + (profile.full_name || "Super Admin");
-
-    const [students, teachers, parents, admissions] =
-      await Promise.all([
-        getCount("students"),
-        getCount("profiles", "role", "teacher"),
-        getCount("profiles", "role", "parent"),
-        getCount("admissions", "status", "pending")
-      ]);
-
-    dashboard.querySelector("#saStudentCount").textContent = students;
-    dashboard.querySelector("#saTeacherCount").textContent = teachers;
-    dashboard.querySelector("#saParentCount").textContent = parents;
-    dashboard.querySelector("#saAdmissionCount").textContent = admissions;
-
-    dashboard.querySelectorAll("[data-section]").forEach(button => {
-      button.addEventListener("click", () => {
-        if (button.dataset.section === "Students") {
-          createStudentPanel();
-          return;
-        }
-
-        showNotice(
-          button.dataset.section +
-          " management agle development step mein activate hoga."
-        );
-      });
-    });
-
-    dashboard.querySelector("#saLogout").addEventListener(
-      "click",
-      async () => {
-        const button = dashboard.querySelector("#saLogout");
-
-        button.disabled = true;
-        button.textContent = "Please wait...";
-
-        const { error } = await db.auth.signOut();
-
-        if (error) {
-          console.error("Logout error:", error);
-          button.disabled = false;
-          button.textContent = "Logout";
-          showNotice("Logout nahi ho paya. Dobara try karein.");
-          return;
-        }
-
-        studentPanel?.remove();
-        studentPanel = null;
-
-        dashboard.remove();
-        showNotice("Logout successful.");
-      }
-    );
-  }
-
-  // =====================================
-  // 11. SUPER ADMIN EMAIL LOGIN
-  // =====================================
-
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const email = identityInput.value.trim();
-    const password = passwordInput.value;
-
-    if (!email || !password) {
-      message.textContent = "Email aur password dono bhariye.";
+    if (assignmentError) {
+      status.textContent = "Assigned classes load nahi hui: " + assignmentError.message;
       return;
     }
 
-    submitButton.disabled = true;
-    submitButton.textContent = "Please wait...";
-    message.textContent = "Checking login...";
+    if (!assignments?.length) {
+      status.textContent = "Abhi aapko koi class assign nahi ki gayi hai.";
+      return;
+    }
 
-    let loginStage = "Email login";
+    const { data: students, error } = await db
+      .from("students")
+      .select("full_name, class_name, section")
+      .order("full_name");
 
-    try {
-      const { data: loginData, error: loginError } =
-        await db.auth.signInWithPassword({
-          email,
-          password
-        });
+    if (error) {
+      status.textContent = "Students load nahi hue: " + error.message;
+      return;
+    }
 
-      if (loginError) throw new Error(loginError.message);
+    const allowed = students.filter(student =>
+      assignments.some(a =>
+        a.class_name === student.class_name &&
+        (!a.section || a.section === student.section)
+      )
+    );
 
-      if (!loginData?.user?.id) {
-        throw new Error("Supabase User ID nahi mila.");
-      }
+    status.textContent = "Assigned students: " + allowed.length;
 
-      loginStage = "Session verification";
+    allowed.forEach(student => {
+      const row = body.insertRow();
+      row.insertCell().textContent = student.full_name;
+      row.insertCell().textContent = student.class_name;
+      row.insertCell().textContent = student.section || "—";
+    });
+  }
 
-      const { data: authData, error: authError } =
-        await db.auth.getUser();
+  // =====================================
+  // 12. PARENT: LINKED CHILDREN
+  // =====================================
 
-      if (authError) throw new Error(authError.message);
+  async function showParentChildren() {
+    const area = dashboard.querySelector("#sdWorkArea");
+    area.innerHTML = `
+      <div class="sd-card">
+        <h2>My Child / Children</h2>
+        <div class="sd-status" id="parentChildStatus">Loading...</div>
+        <div class="sd-table-wrap">
+          <table class="sd-table">
+            <thead><tr><th>Admission No.</th><th>Name</th><th>Class</th><th>Section</th></tr></thead>
+            <tbody id="parentChildBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
 
-      if (!authData?.user?.id) {
-        throw new Error("Login session verify nahi hua.");
-      }
+    const status = area.querySelector("#parentChildStatus");
+    const body = area.querySelector("#parentChildBody");
 
-      loginStage = "Super Admin profile verification";
+    const { data: links, error: linkError } = await db
+      .from("parent_students")
+      .select("student_id")
+      .eq("parent_id", currentProfile.id);
 
-      const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id, full_name, role, phone")
-        .eq("id", authData.user.id)
-        .maybeSingle();
+    if (linkError) {
+      status.textContent = "Student link load nahi hua: " + linkError.message;
+      return;
+    }
 
-      if (profileError) throw new Error(profileError.message);
+    if (!links?.length) {
+      status.textContent = "Abhi is Parent account se koi student link nahi hai. School Admin se sampark karein.";
+      return;
+    }
 
-      if (!profile) {
-        throw new Error(
-          "Profile nahi mili. User ID: " + authData.user.id
-        );
-      }
+    const ids = links.map(link => link.student_id);
 
-      loginStage = "Role verification";
+    const { data: students, error } = await db
+      .from("students")
+      .select("admission_number, full_name, class_name, section")
+      .in("id", ids);
 
-      const normalizedRole = String(profile.role || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[\s-]+/g, "_");
+    if (error) {
+      status.textContent = "Student details load nahi hui: " + error.message;
+      return;
+    }
 
-      if (normalizedRole !== "super_admin") {
-        throw new Error(
-          "Is account ka role '" + profile.role +
-          "' hai. Required role: super_admin."
-        );
-      }
+    status.textContent = "Linked children: " + students.length;
 
-      closeLogin();
-      await renderSuperAdminDashboard(profile);
+    students.forEach(student => {
+      const row = body.insertRow();
+      row.insertCell().textContent = student.admission_number || "—";
+      row.insertCell().textContent = student.full_name || "—";
+      row.insertCell().textContent = student.class_name || "—";
+      row.insertCell().textContent = student.section || "—";
+    });
+  }
 
-      console.log("Super Admin login successful.");
+  // =====================================
+  // 13. SESSION RESTORE
+  // =====================================
 
-    } catch (error) {
-      console.error("Super Admin login error:", error);
-
-      message.textContent =
-        loginStage + ": " +
-        (error.message || "Unknown error");
-
-      await db.auth.signOut();
-
-    } finally {
-      submitButton.disabled = false;
-      submitButton.textContent = "Login Now";
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" && dashboard) {
+      dashboard.remove();
+      dashboard = null;
     }
   });
 
-  console.log("School website initialized.");
+  async function restoreSession() {
+    const { data } = await db.auth.getSession();
 
+    if (!data?.session) return;
+
+    try {
+      currentProfile = await getMyProfile();
+      await renderDashboard(currentProfile);
+    } catch (error) {
+      console.warn("Session restore failed:", error.message);
+      await db.auth.signOut();
+    }
+  }
+
+  // Keep profile available to dashboard modules
+  const originalRenderDashboard = renderDashboard;
+
+  renderDashboard = async function(profile) {
+    currentProfile = profile;
+    return originalRenderDashboard(profile);
+  };
+
+  restoreSession();
+
+  console.log("School website initialized.");
 })();
