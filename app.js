@@ -561,7 +561,24 @@
   const passwordInput = document.getElementById("loginPassword");
   const submitButton = document.getElementById("loginSubmit");
   const message = document.getElementById("loginMessage");
+    // LOGIN CARDS CLICK HANDLER
+  document.querySelectorAll(".login-card").forEach(card => {
+    card.addEventListener("click", event => {
+      event.preventDefault();
 
+      const role = card.dataset.login;
+
+      if (role === "admin") {
+        openLogin();
+      } else {
+        showNotice(
+          role === "parents"
+            ? "Parent Login abhi activate nahi hua hai."
+            : "Teacher Login abhi activate nahi hua hai."
+        );
+      }
+    });
+  });
   function openLogin() {
     modal.hidden = false;
     message.textContent = "";
