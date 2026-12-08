@@ -76,13 +76,13 @@
 
   const notice = document.getElementById("notice");
 
-  function showNotice(messageText) {
+  function showNotice(text) {
     if (!notice) {
-      alert(messageText);
+      alert(text);
       return;
     }
 
-    notice.textContent = messageText;
+    notice.textContent = text;
     notice.classList.add("show");
   }
 
@@ -102,7 +102,6 @@
           aria-label="Close">×</button>
 
         <h2>Super Admin Login</h2>
-
         <p>Login using your email and password.</p>
 
         <form id="schoolLoginForm">
@@ -197,10 +196,6 @@
       font-size: 16px;
     }
 
-    .school-login-box input:focus {
-      outline: 2px solid #d59aaf;
-    }
-
     #loginSubmit {
       width: 100%;
       padding: 14px;
@@ -237,6 +232,8 @@
     #schoolLoginModal[hidden] {
       display: none;
     }
+
+    /* SUPER ADMIN DASHBOARD */
 
     #superAdminDashboard {
       position: fixed;
@@ -364,6 +361,148 @@
       text-align: center;
     }
 
+    /* STUDENT MANAGEMENT */
+
+    #studentManagement {
+      position: fixed;
+      inset: 0;
+      z-index: 100001;
+      background: #f8f3f6;
+      color: #342b35;
+      font-family: Arial,sans-serif;
+      overflow-y: auto;
+      padding: 18px;
+      box-sizing: border-box;
+    }
+
+    .sm-container {
+      max-width: 1150px;
+      margin: auto;
+    }
+
+    .sm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .sm-header h1 {
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .sm-button {
+      border: 0;
+      border-radius: 9px;
+      padding: 11px 16px;
+      cursor: pointer;
+      font-weight: bold;
+      background: #a94e70;
+      color: white;
+    }
+
+    .sm-button.secondary {
+      background: #776b75;
+    }
+
+    .sm-button.danger {
+      background: #b33c4b;
+    }
+
+    .sm-card {
+      background: white;
+      padding: 20px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      box-shadow: 0 3px 14px #00000008;
+    }
+
+    .sm-tools {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+
+    .sm-input,
+    .sm-select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid #dfd0d8;
+      border-radius: 8px;
+      background: white;
+      font-size: 15px;
+      color: #342b35;
+    }
+
+    .sm-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .sm-field label {
+      display: block;
+      margin-bottom: 7px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    .sm-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .sm-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .sm-table-wrap {
+      overflow-x: auto;
+    }
+
+    .sm-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 750px;
+    }
+
+    .sm-table th,
+    .sm-table td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #eee5ea;
+      font-size: 14px;
+    }
+
+    .sm-table th {
+      background: #fbf5f8;
+      color: #70455b;
+    }
+
+    .sm-table td button {
+      margin: 2px;
+    }
+
+    .sm-status {
+      padding: 12px;
+      border-radius: 8px;
+      background: #f8edf2;
+      margin: 12px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .sm-empty {
+      text-align: center;
+      padding: 25px;
+      color: #807580;
+    }
+
     @media(max-width:750px) {
       .sa-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -380,15 +519,31 @@
       .sa-content {
         padding: 22px 14px;
       }
+
+      .sm-tools {
+        grid-template-columns: 1fr;
+      }
     }
 
-    @media(max-width:420px) {
+    @media(max-width:480px) {
       .sa-menu {
         grid-template-columns: 1fr;
       }
 
       .sa-welcome h1 {
         font-size: 23px;
+      }
+
+      .sm-form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .sm-field.full {
+        grid-column: auto;
+      }
+
+      #studentManagement {
+        padding: 12px;
       }
     }
   `;
@@ -431,27 +586,7 @@
   });
 
   // =====================================
-  // 8. ADMIN LOGIN BUTTON
-  // =====================================
-
-  document.querySelectorAll(".login-card").forEach(card => {
-    card.addEventListener("click", event => {
-      event.preventDefault();
-
-      const role = card.dataset.login;
-
-      if (role === "admin") {
-        openLogin();
-      } else {
-        showNotice(
-          "Teacher aur Parent login agle setup mein activate honge."
-        );
-      }
-    });
-  });
-
-  // =====================================
-  // 9. DASHBOARD COUNTS
+  // 8. DASHBOARD COUNTS
   // =====================================
 
   async function getCount(table, column, value) {
@@ -471,6 +606,457 @@
     }
 
     return count ?? 0;
+  }
+
+  // =====================================
+  // 9. STUDENTS MANAGEMENT
+  // =====================================
+
+  let studentPanel = null;
+  let studentRows = [];
+  let editingStudentId = null;
+
+  const classOptions = [
+    "Nursery",
+    "LKG",
+    "UKG",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+  ];
+
+  function makeStudentField(label, id, type = "text", required = true) {
+    return `
+      <div class="sm-field">
+        <label for="${id}">${label}</label>
+        <input
+          class="sm-input"
+          id="${id}"
+          type="${type}"
+          ${required ? "required" : ""}
+        >
+      </div>
+    `;
+  }
+
+  function createStudentPanel() {
+    studentPanel?.remove();
+
+    studentPanel = document.createElement("div");
+    studentPanel.id = "studentManagement";
+
+    studentPanel.innerHTML = `
+      <div class="sm-container">
+
+        <div class="sm-header">
+          <h1>Students Management</h1>
+
+          <div class="sm-actions">
+            <button class="sm-button secondary" id="smBack">
+              Back to Dashboard
+            </button>
+            <button class="sm-button" id="smAddNew">
+              + Add Student
+            </button>
+          </div>
+        </div>
+
+        <section class="sm-card" id="smFormCard" hidden>
+          <h2 id="smFormHeading">Add New Student</h2>
+
+          <form id="smStudentForm">
+            <div class="sm-form-grid">
+
+              ${makeStudentField("Admission Number", "smAdmission")}
+
+              ${makeStudentField("Student Full Name", "smName")}
+
+              <div class="sm-field">
+                <label for="smClass">Class</label>
+                <select class="sm-select" id="smClass" required>
+                  <option value="">Select Class</option>
+                  ${classOptions.map(c =>
+                    `<option value="${c}">${c}</option>`
+                  ).join("")}
+                </select>
+              </div>
+
+              ${makeStudentField("Section", "smSection")}
+
+              ${makeStudentField("Academic Session", "smSession")}
+
+              ${makeStudentField("Date of Birth", "smDob", "date", false)}
+
+            </div>
+
+            <div class="sm-actions">
+              <button type="submit" class="sm-button" id="smSave">
+                Save Student
+              </button>
+
+              <button type="button" class="sm-button secondary" id="smCancel">
+                Cancel
+              </button>
+            </div>
+
+            <div class="sm-status" id="smFormStatus" hidden></div>
+          </form>
+        </section>
+
+        <section class="sm-card">
+          <h2>Student Records</h2>
+
+          <div class="sm-tools">
+            <input
+              class="sm-input"
+              id="smSearch"
+              type="search"
+              placeholder="Search by name or admission number..."
+            >
+
+            <select class="sm-select" id="smFilter">
+              <option value="">All Classes</option>
+              ${classOptions.map(c =>
+                `<option value="${c}">${c}</option>`
+              ).join("")}
+            </select>
+          </div>
+
+          <div class="sm-status" id="smListStatus">
+            Loading students...
+          </div>
+
+          <div class="sm-table-wrap">
+            <table class="sm-table">
+              <thead>
+                <tr>
+                  <th>Admission No.</th>
+                  <th>Student Name</th>
+                  <th>Class</th>
+                  <th>Section</th>
+                  <th>Session</th>
+                  <th>Date of Birth</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody id="smTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    `;
+
+    document.body.appendChild(studentPanel);
+
+    studentPanel.querySelector("#smBack").addEventListener("click", () => {
+      studentPanel.remove();
+      studentPanel = null;
+    });
+
+    studentPanel.querySelector("#smAddNew").addEventListener("click", () => {
+      resetStudentForm();
+      studentPanel.querySelector("#smFormCard").hidden = false;
+      studentPanel.querySelector("#smFormHeading").textContent =
+        "Add New Student";
+    });
+
+    studentPanel.querySelector("#smCancel").addEventListener("click", () => {
+      resetStudentForm();
+      studentPanel.querySelector("#smFormCard").hidden = true;
+    });
+
+    studentPanel.querySelector("#smSearch").addEventListener("input", renderStudentRows);
+
+    studentPanel.querySelector("#smFilter").addEventListener("change", renderStudentRows);
+
+    studentPanel.querySelector("#smStudentForm").addEventListener(
+      "submit",
+      saveStudent
+    );
+
+    loadStudents();
+  }
+
+  function resetStudentForm() {
+    const studentForm = studentPanel.querySelector("#smStudentForm");
+    studentForm.reset();
+
+    editingStudentId = null;
+
+    studentPanel.querySelector("#smFormHeading").textContent =
+      "Add New Student";
+
+    studentPanel.querySelector("#smSave").textContent =
+      "Save Student";
+
+    studentPanel.querySelector("#smFormStatus").hidden = true;
+
+    studentPanel.querySelector("#smSession").value =
+      settings.academicSession || "2026-2027";
+  }
+
+  async function loadStudents() {
+    const status = studentPanel.querySelector("#smListStatus");
+    const tbody = studentPanel.querySelector("#smTableBody");
+
+    status.hidden = false;
+    status.textContent = "Loading students...";
+    tbody.replaceChildren();
+
+    const { data, error } = await db
+      .from("students")
+      .select(
+        "id, admission_number, full_name, class_name, section, academic_session, date_of_birth"
+      )
+      .order("full_name", { ascending: true });
+
+    if (error) {
+      console.error("Load students error:", error);
+
+      status.textContent =
+        "Students load nahi hue: " + error.message;
+
+      return;
+    }
+
+    studentRows = data || [];
+
+    status.textContent =
+      "Total students: " + studentRows.length;
+
+    renderStudentRows();
+  }
+
+  function renderStudentRows() {
+    if (!studentPanel) return;
+
+    const tbody = studentPanel.querySelector("#smTableBody");
+    const search = studentPanel.querySelector("#smSearch").value
+      .trim()
+      .toLowerCase();
+
+    const selectedClass =
+      studentPanel.querySelector("#smFilter").value;
+
+    tbody.replaceChildren();
+
+    const filtered = studentRows.filter(student => {
+      const matchesSearch =
+        String(student.full_name || "").toLowerCase().includes(search) ||
+        String(student.admission_number || "").toLowerCase().includes(search);
+
+      const matchesClass =
+        !selectedClass || student.class_name === selectedClass;
+
+      return matchesSearch && matchesClass;
+    });
+
+    if (!filtered.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+
+      cell.colSpan = 7;
+      cell.className = "sm-empty";
+      cell.textContent = "Koi student record nahi mila.";
+
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+
+    filtered.forEach(student => {
+      const row = document.createElement("tr");
+
+      const values = [
+        student.admission_number,
+        student.full_name,
+        student.class_name,
+        student.section,
+        student.academic_session,
+        student.date_of_birth
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value || "—";
+        row.appendChild(cell);
+      });
+
+      const actionCell = document.createElement("td");
+
+      const editButton = document.createElement("button");
+      editButton.className = "sm-button";
+      editButton.textContent = "Edit";
+
+      editButton.addEventListener("click", () => {
+        editStudent(student);
+      });
+
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "sm-button danger";
+      deleteButton.textContent = "Delete";
+
+      deleteButton.addEventListener("click", () => {
+        deleteStudent(student);
+      });
+
+      actionCell.append(editButton, deleteButton);
+      row.appendChild(actionCell);
+      tbody.appendChild(row);
+    });
+  }
+
+  async function saveStudent(event) {
+    event.preventDefault();
+
+    const formStatus = studentPanel.querySelector("#smFormStatus");
+    const saveButton = studentPanel.querySelector("#smSave");
+
+    const student = {
+      admission_number: studentPanel.querySelector("#smAdmission").value.trim(),
+      full_name: studentPanel.querySelector("#smName").value.trim(),
+      class_name: studentPanel.querySelector("#smClass").value,
+      section: studentPanel.querySelector("#smSection").value.trim(),
+      academic_session: studentPanel.querySelector("#smSession").value.trim(),
+      date_of_birth: studentPanel.querySelector("#smDob").value || null
+    };
+
+    if (
+      !student.admission_number ||
+      !student.full_name ||
+      !student.class_name ||
+      !student.section ||
+      !student.academic_session
+    ) {
+      formStatus.hidden = false;
+      formStatus.textContent = "Sabhi zaroori details bhariye.";
+      return;
+    }
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
+
+    formStatus.hidden = false;
+    formStatus.textContent = "Please wait...";
+
+    try {
+      let result;
+
+      if (editingStudentId) {
+        result = await db
+          .from("students")
+          .update(student)
+          .eq("id", editingStudentId);
+      } else {
+        result = await db
+          .from("students")
+          .insert(student);
+      }
+
+      if (result.error) {
+        throw result.error;
+      }
+
+      formStatus.textContent = editingStudentId
+        ? "Student details updated successfully."
+        : "Student added successfully.";
+
+      resetStudentForm();
+      studentPanel.querySelector("#smFormCard").hidden = true;
+
+      await loadStudents();
+
+      showNotice(
+        editingStudentId
+          ? "Student updated successfully."
+          : "New student added successfully."
+      );
+
+    } catch (error) {
+      console.error("Save student error:", error);
+
+      formStatus.hidden = false;
+      formStatus.textContent =
+        "Save nahi hua: " + (error.message || "Unknown error");
+
+    } finally {
+      saveButton.disabled = false;
+      saveButton.textContent = editingStudentId
+        ? "Update Student"
+        : "Save Student";
+    }
+  }
+
+  function editStudent(student) {
+    editingStudentId = student.id;
+
+    studentPanel.querySelector("#smFormCard").hidden = false;
+    studentPanel.querySelector("#smFormHeading").textContent =
+      "Edit Student Details";
+
+    studentPanel.querySelector("#smAdmission").value =
+      student.admission_number || "";
+
+    studentPanel.querySelector("#smName").value =
+      student.full_name || "";
+
+    studentPanel.querySelector("#smClass").value =
+      student.class_name || "";
+
+    studentPanel.querySelector("#smSection").value =
+      student.section || "";
+
+    studentPanel.querySelector("#smSession").value =
+      student.academic_session || "";
+
+    studentPanel.querySelector("#smDob").value =
+      student.date_of_birth || "";
+
+    studentPanel.querySelector("#smSave").textContent =
+      "Update Student";
+
+    studentPanel.querySelector("#smFormStatus").hidden = true;
+
+    studentPanel.querySelector("#smFormCard").scrollIntoView({
+      behavior: "smooth"
+    });
+  }
+
+  async function deleteStudent(student) {
+    const confirmed = window.confirm(
+      "Kya aap " + student.full_name +
+      " ka student record delete karna chahte hain?"
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await db
+      .from("students")
+      .delete()
+      .eq("id", student.id);
+
+    if (error) {
+      console.error("Delete student error:", error);
+
+      showNotice(
+        "Delete nahi hua: " + error.message
+      );
+
+      return;
+    }
+
+    showNotice("Student record delete ho gaya.");
+
+    await loadStudents();
   }
 
   // =====================================
@@ -500,6 +1086,7 @@
         <h2 class="sa-section-title">Dashboard Overview</h2>
 
         <section class="sa-stats">
+
           <div class="sa-stat">
             <span>Total Students</span>
             <strong id="saStudentCount">...</strong>
@@ -519,14 +1106,16 @@
             <span>Admission Requests</span>
             <strong id="saAdmissionCount">...</strong>
           </div>
+
         </section>
 
         <h2 class="sa-section-title">School Management</h2>
 
         <section class="sa-menu">
+
           <button data-section="Students">
             Students
-            <small>Student records and profiles</small>
+            <small>Add, edit, search and manage students</small>
           </button>
 
           <button data-section="Teachers">
@@ -568,11 +1157,13 @@
             PDF Backup
             <small>School data backup</small>
           </button>
+
         </section>
 
         <div class="sa-footer">
           Super Admin Access · School Management System
         </div>
+
       </main>
     `;
 
@@ -599,6 +1190,11 @@
 
     dashboard.querySelectorAll("[data-section]").forEach(button => {
       button.addEventListener("click", () => {
+        if (button.dataset.section === "Students") {
+          createStudentPanel();
+          return;
+        }
+
         showNotice(
           button.dataset.section +
           " management agle development step mein activate hoga."
@@ -622,13 +1218,16 @@
         return;
       }
 
+      studentPanel?.remove();
+      studentPanel = null;
+
       dashboard.remove();
       showNotice("Logout successful.");
     });
   }
 
   // =====================================
-  // 11. SUPER ADMIN LOGIN
+  // 11. SUPER ADMIN EMAIL LOGIN
   // =====================================
 
   form.addEventListener("submit", async event => {
@@ -649,7 +1248,6 @@
     let loginStage = "Email login";
 
     try {
-      // Step 1: Login
       const { data: loginData, error: loginError } =
         await db.auth.signInWithPassword({
           email,
@@ -664,7 +1262,6 @@
         throw new Error("Supabase User ID nahi mila.");
       }
 
-      // Step 2: Verify current session
       loginStage = "Session verification";
 
       const { data: authData, error: authError } =
@@ -678,46 +1275,24 @@
         throw new Error("Login session verify nahi hua.");
       }
 
-      // Use the authenticated user's exact ID
-      const userId = authData.user.id;
-
-      console.log("Logged-in User ID:", userId);
-
-      // Step 3: Fetch profile
       loginStage = "Super Admin profile verification";
 
-      const {
-        data: profile,
-        error: profileError
-      } = await db
+      const { data: profile, error: profileError } = await db
         .from("profiles")
         .select("id, full_name, role, phone")
-        .eq("id", userId)
+        .eq("id", authData.user.id)
         .maybeSingle();
 
       if (profileError) {
-        console.error("Profile query error:", profileError);
-
-        throw new Error(
-          "Supabase error: " +
-          profileError.message +
-          " | Code: " +
-          (profileError.code || "Not available")
-        );
+        throw new Error(profileError.message);
       }
 
       if (!profile) {
-        console.error("Profile row not visible for User ID:", userId);
-
         throw new Error(
-          "Profile row nahi mili. Login User ID: " + userId +
-          ". Profiles table ID aur RLS SELECT policy check karein."
+          "Profile nahi mili. User ID: " + authData.user.id
         );
       }
 
-      console.log("Profile received:", profile);
-
-      // Step 4: Normalize role
       loginStage = "Role verification";
 
       const normalizedRole = String(profile.role || "")
@@ -732,7 +1307,6 @@
         );
       }
 
-      // Step 5: Open dashboard
       closeLogin();
 
       await renderSuperAdminDashboard(profile);
@@ -746,13 +1320,7 @@
         loginStage + ": " +
         (error.message || "Unknown error");
 
-      // Do not hide the actual error behind a generic message.
-      // Sign out so an unverified account is not left logged in.
-      try {
-        await db.auth.signOut();
-      } catch (signOutError) {
-        console.error("Sign out error:", signOutError);
-      }
+      await db.auth.signOut();
 
     } finally {
       submitButton.disabled = false;
