@@ -46,13 +46,9 @@
 
   const config = window.SUPABASE_CONFIG;
 
-  if (
-    !window.supabase ||
-    !config?.url ||
-    !config?.anonKey
-  ) {
+  if (!window.supabase || !config?.url || !config?.anonKey) {
     console.error("Supabase configuration missing.");
-    alert("Supabase connection settings nahi mile.");
+    alert("Supabase connection settings nahi mile. config.js check karein.");
     return;
   }
 
@@ -84,6 +80,10 @@
 
     notice.textContent = text;
     notice.classList.add("show");
+
+    window.setTimeout(() => {
+      notice.classList.remove("show");
+    }, 4000);
   }
 
   // =====================================
@@ -107,7 +107,6 @@
         <form id="schoolLoginForm">
 
           <label for="loginIdentity">Email Address</label>
-
           <input
             id="loginIdentity"
             type="email"
@@ -117,7 +116,6 @@
           >
 
           <label for="loginPassword">Password</label>
-
           <input
             id="loginPassword"
             type="password"
@@ -551,7 +549,7 @@
   document.head.appendChild(style);
 
   // =====================================
-  // 7. LOGIN ELEMENTS
+  // 7. LOGIN ELEMENTS AND CARD CLICK
   // =====================================
 
   const overlay = modal.querySelector(".school-login-overlay");
@@ -561,24 +559,7 @@
   const passwordInput = document.getElementById("loginPassword");
   const submitButton = document.getElementById("loginSubmit");
   const message = document.getElementById("loginMessage");
-    // LOGIN CARDS CLICK HANDLER
-  document.querySelectorAll(".login-card").forEach(card => {
-    card.addEventListener("click", event => {
-      event.preventDefault();
 
-      const role = card.dataset.login;
-
-      if (role === "admin") {
-        openLogin();
-      } else {
-        showNotice(
-          role === "parents"
-            ? "Parent Login abhi activate nahi hua hai."
-            : "Teacher Login abhi activate nahi hua hai."
-        );
-      }
-    });
-  });
   function openLogin() {
     modal.hidden = false;
     message.textContent = "";
@@ -591,6 +572,23 @@
     form.reset();
     message.textContent = "";
   }
+
+  // IMPORTANT: LOGIN CARDS CLICK HANDLER
+  document.querySelectorAll(".login-card").forEach(card => {
+    card.addEventListener("click", event => {
+      event.preventDefault();
+
+      const role = card.dataset.login;
+
+      if (role === "admin") {
+        openLogin();
+      } else if (role === "parents") {
+        showNotice("Parent Login abhi activate nahi hua hai.");
+      } else if (role === "teacher") {
+        showNotice("Teacher Login abhi activate nahi hua hai.");
+      }
+    });
+  });
 
   closeButton.addEventListener("click", closeLogin);
 
@@ -634,19 +632,9 @@
   let editingStudentId = null;
 
   const classOptions = [
-    "Nursery",
-    "LKG",
-    "UKG",
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "10"
+    "Nursery", "LKG", "UKG",
+    "1", "2", "3", "4", "5",
+    "6", "7", "8", "9", "10"
   ];
 
   function makeStudentField(label, id, type = "text", required = true) {
@@ -692,7 +680,6 @@
             <div class="sm-form-grid">
 
               ${makeStudentField("Admission Number", "smAdmission")}
-
               ${makeStudentField("Student Full Name", "smName")}
 
               <div class="sm-field">
@@ -706,9 +693,7 @@
               </div>
 
               ${makeStudentField("Section", "smSection")}
-
               ${makeStudentField("Academic Session", "smSession")}
-
               ${makeStudentField("Date of Birth", "smDob", "date", false)}
 
             </div>
@@ -763,7 +748,6 @@
                   <th>Actions</th>
                 </tr>
               </thead>
-
               <tbody id="smTableBody"></tbody>
             </table>
           </div>
@@ -782,8 +766,6 @@
     studentPanel.querySelector("#smAddNew").addEventListener("click", () => {
       resetStudentForm();
       studentPanel.querySelector("#smFormCard").hidden = false;
-      studentPanel.querySelector("#smFormHeading").textContent =
-        "Add New Student";
     });
 
     studentPanel.querySelector("#smCancel").addEventListener("click", () => {
@@ -791,9 +773,15 @@
       studentPanel.querySelector("#smFormCard").hidden = true;
     });
 
-    studentPanel.querySelector("#smSearch").addEventListener("input", renderStudentRows);
+    studentPanel.querySelector("#smSearch").addEventListener(
+      "input",
+      renderStudentRows
+    );
 
-    studentPanel.querySelector("#smFilter").addEventListener("change", renderStudentRows);
+    studentPanel.querySelector("#smFilter").addEventListener(
+      "change",
+      renderStudentRows
+    );
 
     studentPanel.querySelector("#smStudentForm").addEventListener(
       "submit",
@@ -822,6 +810,8 @@
   }
 
   async function loadStudents() {
+    if (!studentPanel) return;
+
     const status = studentPanel.querySelector("#smListStatus");
     const tbody = studentPanel.querySelector("#smTableBody");
 
@@ -836,19 +826,16 @@
       )
       .order("full_name", { ascending: true });
 
+    if (!studentPanel) return;
+
     if (error) {
       console.error("Load students error:", error);
-
-      status.textContent =
-        "Students load nahi hue: " + error.message;
-
+      status.textContent = "Students load nahi hue: " + error.message;
       return;
     }
 
     studentRows = data || [];
-
-    status.textContent =
-      "Total students: " + studentRows.length;
+    status.textContent = "Total students: " + studentRows.length;
 
     renderStudentRows();
   }
@@ -913,18 +900,12 @@
       const editButton = document.createElement("button");
       editButton.className = "sm-button";
       editButton.textContent = "Edit";
-
-      editButton.addEventListener("click", () => {
-        editStudent(student);
-      });
+      editButton.addEventListener("click", () => editStudent(student));
 
       const deleteButton = document.createElement("button");
       deleteButton.className = "sm-button danger";
       deleteButton.textContent = "Delete";
-
-      deleteButton.addEventListener("click", () => {
-        deleteStudent(student);
-      });
+      deleteButton.addEventListener("click", () => deleteStudent(student));
 
       actionCell.append(editButton, deleteButton);
       row.appendChild(actionCell);
@@ -937,6 +918,8 @@
 
     const formStatus = studentPanel.querySelector("#smFormStatus");
     const saveButton = studentPanel.querySelector("#smSave");
+    const wasEditing = Boolean(editingStudentId);
+    const currentEditingId = editingStudentId;
 
     const student = {
       admission_number: studentPanel.querySelector("#smAdmission").value.trim(),
@@ -961,31 +944,24 @@
 
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
-
     formStatus.hidden = false;
     formStatus.textContent = "Please wait...";
 
     try {
       let result;
 
-      if (editingStudentId) {
+      if (wasEditing) {
         result = await db
           .from("students")
           .update(student)
-          .eq("id", editingStudentId);
+          .eq("id", currentEditingId);
       } else {
         result = await db
           .from("students")
           .insert(student);
       }
 
-      if (result.error) {
-        throw result.error;
-      }
-
-      formStatus.textContent = editingStudentId
-        ? "Student details updated successfully."
-        : "Student added successfully.";
+      if (result.error) throw result.error;
 
       resetStudentForm();
       studentPanel.querySelector("#smFormCard").hidden = true;
@@ -993,23 +969,24 @@
       await loadStudents();
 
       showNotice(
-        editingStudentId
+        wasEditing
           ? "Student updated successfully."
           : "New student added successfully."
       );
 
     } catch (error) {
       console.error("Save student error:", error);
-
       formStatus.hidden = false;
       formStatus.textContent =
         "Save nahi hua: " + (error.message || "Unknown error");
 
     } finally {
-      saveButton.disabled = false;
-      saveButton.textContent = editingStudentId
-        ? "Update Student"
-        : "Save Student";
+      if (studentPanel) {
+        saveButton.disabled = false;
+        saveButton.textContent = editingStudentId
+          ? "Update Student"
+          : "Save Student";
+      }
     }
   }
 
@@ -1063,16 +1040,11 @@
 
     if (error) {
       console.error("Delete student error:", error);
-
-      showNotice(
-        "Delete nahi hua: " + error.message
-      );
-
+      showNotice("Delete nahi hua: " + error.message);
       return;
     }
 
     showNotice("Student record delete ho gaya.");
-
     await loadStudents();
   }
 
@@ -1103,7 +1075,6 @@
         <h2 class="sa-section-title">Dashboard Overview</h2>
 
         <section class="sa-stats">
-
           <div class="sa-stat">
             <span>Total Students</span>
             <strong id="saStudentCount">...</strong>
@@ -1123,13 +1094,11 @@
             <span>Admission Requests</span>
             <strong id="saAdmissionCount">...</strong>
           </div>
-
         </section>
 
         <h2 class="sa-section-title">School Management</h2>
 
         <section class="sa-menu">
-
           <button data-section="Students">
             Students
             <small>Add, edit, search and manage students</small>
@@ -1174,7 +1143,6 @@
             PDF Backup
             <small>School data backup</small>
           </button>
-
         </section>
 
         <div class="sa-footer">
@@ -1219,28 +1187,31 @@
       });
     });
 
-    dashboard.querySelector("#saLogout").addEventListener("click", async () => {
-      const button = dashboard.querySelector("#saLogout");
+    dashboard.querySelector("#saLogout").addEventListener(
+      "click",
+      async () => {
+        const button = dashboard.querySelector("#saLogout");
 
-      button.disabled = true;
-      button.textContent = "Please wait...";
+        button.disabled = true;
+        button.textContent = "Please wait...";
 
-      const { error } = await db.auth.signOut();
+        const { error } = await db.auth.signOut();
 
-      if (error) {
-        console.error("Logout error:", error);
-        button.disabled = false;
-        button.textContent = "Logout";
-        showNotice("Logout nahi ho paya. Dobara try karein.");
-        return;
+        if (error) {
+          console.error("Logout error:", error);
+          button.disabled = false;
+          button.textContent = "Logout";
+          showNotice("Logout nahi ho paya. Dobara try karein.");
+          return;
+        }
+
+        studentPanel?.remove();
+        studentPanel = null;
+
+        dashboard.remove();
+        showNotice("Logout successful.");
       }
-
-      studentPanel?.remove();
-      studentPanel = null;
-
-      dashboard.remove();
-      showNotice("Logout successful.");
-    });
+    );
   }
 
   // =====================================
@@ -1271,9 +1242,7 @@
           password
         });
 
-      if (loginError) {
-        throw new Error(loginError.message);
-      }
+      if (loginError) throw new Error(loginError.message);
 
       if (!loginData?.user?.id) {
         throw new Error("Supabase User ID nahi mila.");
@@ -1284,9 +1253,7 @@
       const { data: authData, error: authError } =
         await db.auth.getUser();
 
-      if (authError) {
-        throw new Error(authError.message);
-      }
+      if (authError) throw new Error(authError.message);
 
       if (!authData?.user?.id) {
         throw new Error("Login session verify nahi hua.");
@@ -1300,9 +1267,7 @@
         .eq("id", authData.user.id)
         .maybeSingle();
 
-      if (profileError) {
-        throw new Error(profileError.message);
-      }
+      if (profileError) throw new Error(profileError.message);
 
       if (!profile) {
         throw new Error(
@@ -1325,7 +1290,6 @@
       }
 
       closeLogin();
-
       await renderSuperAdminDashboard(profile);
 
       console.log("Super Admin login successful.");
